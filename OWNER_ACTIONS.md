@@ -1,0 +1,95 @@
+# Owner Actions — things only you can do
+
+Tick items off as you go. Claude will add to this file as new owner-only items come up.
+**Never paste a key or token into the chat.** Put them only in `.env` (created in Phase 0, gitignored).
+
+---
+
+## Now — before / during Phase 0
+
+### 1. Log in to GitHub (needed for the repo)
+The `gh` CLI currently has an expired token for account `Laksh42`.
+
+In the Claude Code prompt, type (the `!` runs it inside this session):
+
+```
+! gh auth login -h github.com -p https -w
+```
+
+- Choose **GitHub.com**, then follow the browser prompt (copy the one-time code shown).
+- If `Laksh42` is the wrong account, first run: `! gh auth logout -h github.com -u Laksh42`
+- Then run: `! gh auth setup-git` (lets `git push` use the same login)
+- Verify: `! gh auth status` should show a green tick.
+
+- [x] Logged in (2026-12-05, `gh auth setup-git` done)
+- [x] GitHub username: `Laksh42` (repo will be created **private**)
+
+### 2. Create a free Hugging Face token (needed for the generator in Phase 5)
+Used to call the free IDM-VTON / CatVTON Hugging Face Spaces. Being logged in gives you a
+larger free GPU quota than anonymous use.
+
+1. Sign up / log in at https://huggingface.co
+2. Go to https://huggingface.co/settings/tokens → **Create new token** → type **Read** → name it `virtual-tryon`
+3. Open `.env` in the project root (already created, with an empty placeholder) and fill in:
+   ```
+   HF_TOKEN=hf_xxxxxxxxxxxxxxxx
+   ```
+
+- [ ] HF token created and placed in `.env`
+
+### 3. Review the scoring rubric — `eval/rubric.md` (Phase 0 gate)
+Must be final **before any output is produced**. Claude wrote a **draft at your request** (D-015) —
+read it, edit anything you disagree with, especially what a **3** means.
+Score 1–5 on each of:
+- Garment fidelity
+- Boundary cleanliness
+- Shadow plausibility
+- Overall believability
+
+For each, write in your own words **what a 3 means** (optionally also 1 and 5).
+
+- [ ] `eval/rubric.md` reviewed / edited by you
+
+### 4. Confirm the Phase 0 checks
+Claude ran these on 2026-12-05 (all passed); re-run yourself with
+`source .venv/bin/activate && python -m pytest -q && git check-ignore .env`:
+- [x] `torch.backends.mps.is_available()` prints `True`
+- [x] `cv2` imports cleanly (5.1.0)
+- [x] tests pass (29 passed)
+- [x] `git check-ignore .env` prints `.env`
+
+---
+
+## Soon — before Phase 1/2
+
+### 5. Free disk space for VITON-HD
+Checked: **no access form needed** — direct Google Drive link, CC BY-NC 4.0 (D-011). Note: women only.
+**Blocker: only ~7.6 GB free on disk.** The archive is several GB zipped and more unzipped.
+Claude keeps only 50 pairs in `eval/`, but the full archive must land on disk first.
+- [ ] Free up **~15 GB** (or tell Claude to use an external drive path for the temporary download)
+
+---
+
+## Later — only when that phase arrives
+
+| Phase | What you do |
+|---|---|
+| 1 | Read every rejection on the 50 eval images; approve or adjust thresholds (incl. the arm-angle distribution plot) |
+| 2 | Inspect 50 parse overlays; note failure patterns |
+| 3 | Inspect mask overlays; tune category constants in `config.yaml`; approve the hands/forearm protect-mask idea |
+| 5 | Look at first real generations |
+| 6 | Zoom to 200% on mask boundaries for ≥10 images |
+| 9 | Shoot the 16-image own-capture set (Claude will tell you the framing to match) and 10 garment photos (flat lay / ghost mannequin, white background). Get consent from anyone photographed — images go to a third-party Space |
+
+### Optional — only if the free Hugging Face quota becomes a blocker
+- Replicate account + API token → `.env` as `REPLICATE_API_TOKEN=` (paid, a few cents per run). Not needed now.
+
+---
+
+## Keys summary
+
+| Variable in `.env` | Needed? | When |
+|---|---|---|
+| `HF_TOKEN` | **Yes** | Phase 5 (create now, it's free) |
+| `REPLICATE_API_TOKEN` | Optional, paid | Only if free quota is a problem |
+| `FAL_KEY`, `FASHN_API_KEY` | No | Kept as empty placeholders only |

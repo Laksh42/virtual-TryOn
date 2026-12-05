@@ -1,0 +1,17 @@
+# secrets — never commit
+.env
+
+# generated / downloaded
+outputs/
+models/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# dataset images (VITON-HD is CC BY-NC; keep out of git, manifest.csv is tracked)
+eval/persons/*
+eval/garments/*
+!eval/persons/.gitkeep
+!eval/garments/.gitkeep

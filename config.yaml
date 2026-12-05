@@ -1,0 +1,82 @@
+# config.yaml — MASTER CONFIG. Every path, model id, threshold and constant lives here.
+# Code reads this file; code never contains a tunable value.
+# Numbers are PLACEHOLDERS chosen to be plausible, not correct. See DECISIONS.md for review-later items.
+# Secrets NEVER go here — only the NAMES of environment variables (see `secrets:`), values live in .env.
+
+run:
+  person:   eval/persons/p01.jpg
+  garment:  eval/garments/g01.png
+  category: tshirt_short_sleeve
+  out_dir:  outputs/
+  debug:    true
+
+models:
+  parse:
+    id: mattmdjaga/segformer_b2_clothes   # VERIFY THIS EXISTS (Phase 2)
+    device: auto                          # auto | mps | cpu
+    garment_label_ids: [4, 7]             # VERIFY against the model's label map (Phase 2)
+  pose:
+    backend: mediapipe
+    model_path: models/pose_landmarker_lite.task
+    min_visibility: 0.30
+    min_detection_confidence: 0.35
+    num_poses: 2                          # detect up to 2 so MULTIPLE_PERSONS can fire; must be > validation.max_persons
+  matting:
+    backend: rembg
+  generator:
+    provider: hf_space                    # hf_space | replicate | fal | fashn | null
+    space: yisol/IDM-VTON                 # HF Space id (provider=hf_space). Fallback: zhengchong/CatVTON. VERIFY in Phase 5
+    model: ""                             # model/version id for replicate|fal|fashn; fill at Phase 5 if used
+    steps: 30
+    resolution: [768, 1024]               # [width, height]
+    timeout_s: 120
+    retries: 1
+    max_api_calls: 25                     # cost/quota guard per invocation (batch included). 0 = no generator calls
+    garment_background_rgb: [255, 255, 255]   # transparent garment PNGs are flattened onto this
+
+validation:
+  min_long_edge_px: 1024                  # REVIEW-LATER D-001: lowered from 1536 to admit VITON-HD (1024x768)
+  arm_torso_angle_min_deg: 15             # PLACEHOLDER D-002: set from the measured distribution in Phase 1
+  arm_torso_angle_max_deg: 60             # PLACEHOLDER D-002
+  arms_close_action: warn                 # warn | reject — arms below min angle: flag in run.json, or reject ARMS_TOO_CLOSE
+  max_persons: 1
+  require_full_torso: true                # REVIEW-LATER D-002: VITON-HD crops near the hips
+
+mask:
+  # Sizes are fractions of shoulder width (D-007), so they scale with image resolution.
+  dilate_frac: 0.04                       # ~12 px at a ~300 px shoulder width
+  feather_frac: 0.013                     # ~4 px at a ~300 px shoulder width (spec: 3-5 px)
+  protect_hands_forearms: true            # D-002: subtract hand/forearm pixels from M_edit. Owner confirms in Phase 3
+
+categories:
+  tshirt_short_sleeve:
+    hem_frac_shoulder_to_hip: 1.05        # >1.0 = below the hip landmark
+    sleeve_frac_upper_arm: 0.55
+    collar_offset_frac: 0.06              # fraction of shoulder width below the shoulder midpoint (MediaPipe has no neck point)
+    # All placeholders. The owner tunes them in Phase 3.
+
+colour_match:
+  enabled: true                           # forced to identity when generator.provider == null (D-010)
+  method: skin_tone_reference
+
+gates:
+  bleed_through_max: 0.10
+  boundary_halo_max: 0.12
+  colour_fidelity_min: 0.80
+  retry_on_fail: true
+
+eval:
+  persons_dir: eval/persons
+  garments_dir: eval/garments
+  manifest: eval/manifest.csv
+  rubric: eval/rubric.md
+  subsample: 50
+  mode: paired                            # paired | unpaired
+  metrics: [ssim, lpips]                  # deprioritised for now (D-009)
+
+secrets:
+  # Names of environment variables. NEVER the values.
+  hf_token_env: HF_TOKEN
+  replicate_token_env: REPLICATE_API_TOKEN
+  fal_key_env: FAL_KEY
+  fashn_key_env: FASHN_API_KEY

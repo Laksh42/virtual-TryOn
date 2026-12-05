@@ -1,0 +1,10 @@
+# Python 3.11. Install with: uv pip install -r requirements.txt
+# Pinned as added. Phase 0 = base only; models (mediapipe, transformers, rembg, gradio_client) arrive in their phases.
+numpy==2.4.6
+opencv-python==5.1.0.95     # NOT opencv-python-headless; never install both
+pillow==13.0.0
+torch==2.15.0
+torchvision==0.29.2
+pyyaml==6.0.4
+python-dotenv==1.2.4
+pytest==9.2.0
