@@ -7,7 +7,7 @@ models.parse.garment_label_ids from config.yaml.
 ----------------------------------------------------------------------------------------------
 OBSERVED PARSE FAILURE PATTERNS (Phase 2). These predict where the pipeline will break later.
 Format: pattern — example ids — consequence.
-Claude's gross screening (2026-12-07), PENDING OWNER CONFIRMATION — the owner's review is authoritative:
+Claude's gross screening (2026-12-07), CONFIRMED BY OWNER 2026-12-07:
   - Multicoloured / striped lower garment partly read as Upper-clothes — p12 (19 fragments on striped
     shorts, 7% of garment px), p36 (one 551 px blob at hip) — M_old would spill onto the shorts, so the
     generator would repaint parts of them.

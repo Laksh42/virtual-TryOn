@@ -17,6 +17,9 @@ models:
     cache_dir: models/hf                  # weights download here (gitignored), not ~/.cache
     device: auto                          # auto | mps | cpu
     garment_label_ids: [4, 7]             # verified: 4 = Upper-clothes, 7 = Dress (checked against id2label at load)
+    background_label_ids: [0]             # not part of the person
+    arm_label_ids: [14, 15]               # Left-arm, Right-arm (skin incl. hands) — excluded from the torso width scan
+    lower_garment_label_ids: [5, 6]       # Skirt, Pants — a garment piece surrounded by these is a stray fragment (D-024)
   pose:
     backend: mediapipe
     model_path: models/pose_landmarker_heavy.task   # D-019: heavy for keypoint accuracy (~30 MB, <1 s/image on CPU)
@@ -54,16 +57,28 @@ validation:
 
 mask:
   # Sizes are fractions of shoulder width (D-007), so they scale with image resolution.
+  # M_edit = dilate(M_old_clean | M_new, dilate_frac) - protected
   dilate_frac: 0.04                       # ~12 px at a ~300 px shoulder width
   feather_frac: 0.013                     # ~4 px at a ~300 px shoulder width (spec: 3-5 px)
-  protect_hands_forearms: true            # D-002: subtract hand/forearm pixels from M_edit. Owner confirms in Phase 3
+  protect_hands_forearms: true            # D-002: forearm + hand pixels (arm labels nearer the elbow->wrist segment) never edited
+  protect_label_ids: [2, 11]              # parse labels copied from source: 2 Hair, 11 Face (CLAUDE.md §8)
+  protect_yields_to_m_new_label_ids: [11] # ...except inside M_new: ATR 'Face' includes neck + chest skin, which a higher
+                                          # new neckline must cover (§8 'neck ABOVE collar line' is copied). Hair never yields.
+  # D-024: an M_old piece is DROPPED as a stray fragment only if BOTH hold:
+  stray_min_overlap_frac: 0.30            #   < this fraction of it lies inside M_new, and
+  stray_lower_border_frac: 0.45           #   >= this fraction of its border is lower garment (eval: strays 0.48-1.0, real pieces 0-0.44)
 
 categories:
   tshirt_short_sleeve:
-    hem_frac_shoulder_to_hip: 1.05        # >1.0 = below the hip landmark
-    sleeve_frac_upper_arm: 0.55
-    collar_offset_frac: 0.06              # fraction of shoulder width below the shoulder midpoint (MediaPipe has no neck point)
-    # All placeholders. The owner tunes them in Phase 3.
+    # M_new = torso band + two sleeves - neck opening, all anchored on pose keypoints.
+    # Fractions of shoulder width (SW = distance between the shoulder landmarks) unless named otherwise.
+    hem_frac_shoulder_to_hip: 1.05        # hem height along shoulder->hip (1.0 = hip landmark row; >1.0 = below it)
+    shoulder_rise_frac: 0.08              # garment top edge above the shoulder landmarks (landmarks sit at the joint)
+    sleeve_frac_upper_arm: 0.55           # sleeve ends this far along shoulder->elbow
+    sleeve_width_frac: 0.38               # sleeve opening width; the opening is drawn perpendicular to the arm axis
+    collar_offset_frac: 0.06              # neckline depth below the shoulder line, at the centre
+    neck_width_frac: 0.36                 # neck opening width
+    # All placeholders. The owner tunes them in Phase 3 by inspecting the mask overlays.
 
 colour_match:
   enabled: true                           # forced to identity when generator.provider == null (D-010)

@@ -8,7 +8,7 @@
 Overrides exist only for `run.*` keys (CLAUDE.md §7.4). They apply to this invocation only, are never
 written back to the config, and every active override is recorded in run.json under `overrides`.
 
-Built so far: Phase 1 (load, validate) and Phase 2 (parse, pose overlays). Later stages are added phase
+Built so far: Phase 1 (load, validate), Phase 2 (parse, pose overlays), Phase 3 (masks). Later stages are added phase
 by phase; until then a run that passes validation ends with status "partial".
 """
 
@@ -27,12 +27,13 @@ from pathlib import Path
 import numpy as np
 
 from config_schema import DEFAULT_CONFIG_PATH, ConfigError, load_config, project_path, validate as validate_config
+from pipeline import masks as masks_mod
 from pipeline import parse as parse_mod
 from pipeline import pose as pose_mod
 from pipeline.images import load_image, save_image, side_by_side
 from pipeline.validate import inner_torso_polygon, validate
 
-STAGES_BUILT = ["validate", "parse", "pose"]
+STAGES_BUILT = ["validate", "parse", "pose", "masks"]
 REVIEW_TILE_HEIGHT = 320   # display-only: tile height in the batch review contact sheets
 REVIEW_SHEET_COLUMNS = 10  # display-only
 RUN_OVERRIDE_FLAGS = {  # argparse dest -> config key
@@ -202,6 +203,20 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
                 save_image(parse_mod.parse_overlay(image, labels, garment_region, id2label),
                            run_dir / "debug" / "02_parse_overlay.png")
                 save_image(labels, run_dir / "debug" / "02_parse_labels.png")  # raw label ids, reused in Phase 3
+
+            t = time.perf_counter()
+            masks = masks_mod.build_masks(labels, poses[0], cfg.mask, cfg.categories[cfg.run.category],
+                                          cfg.models.parse)
+            record["timing_ms"]["mask"] = _ms(t)
+            record["masks"] = masks["summary"]
+            record["stages_completed"].append("masks")
+            if masks["summary"]["stray_pieces_dropped"]:
+                record["flags"].append("stray_garment_pieces_dropped")
+            overlays = masks_mod.mask_overlays(image, masks)
+            review["mask"] = overlays.pop("_combined")
+            if cfg.run.debug:
+                for name, img in overlays.items():
+                    save_image(img, run_dir / "debug" / name)
             record["status"] = "partial"  # later stages not built yet
     except Exception as exc:  # noqa: BLE001 — a run must always leave a record
         record["status"] = "error"
@@ -230,13 +245,13 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
     print(f"batch: {len(rows)} rows from {_rel(manifest)} -> {_rel(batch_dir)}")
 
     summary = []
-    tiles = {"garment": [], "pose": []}
+    tiles = {"garment": [], "pose": [], "mask": []}
     for row in rows:
         rec = run_one(cfg, config_path, project_path(row["person"]), project_path(row["garment"]), batch_dir,
                       models, overrides, extra={"manifest_id": row["id"]})
         iou = (rec.get("parse") or {}).get("reference_iou")
         for kind, panel in rec["_review"].items():
-            label = row["id"] if kind == "pose" or iou is None else f"{row['id']} IoU {iou:.2f}"
+            label = row["id"] if kind != "garment" or iou is None else f"{row['id']} IoU {iou:.2f}"
             tiles[kind].append((iou if kind == "garment" else 0, label, panel))
         meas = (rec["_validation"] or {}).get("measurements", {})
         angles = meas.get("arm_torso_angle_deg", {})
@@ -262,6 +277,11 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
             "parse_components": ((rec.get("parse") or {}).get("garment_components") or {}).get("count", ""),
             "parse_stray_px_frac": ((rec.get("parse") or {}).get("garment_components") or {}).get("stray_px_frac", ""),
             "parse_ms": rec["timing_ms"].get("parse", ""),
+            "m_old_px_frac": ((rec.get("masks") or {}).get("px_frac") or {}).get("m_old", ""),
+            "m_new_px_frac": ((rec.get("masks") or {}).get("px_frac") or {}).get("m_new", ""),
+            "m_edit_px_frac": ((rec.get("masks") or {}).get("px_frac") or {}).get("m_edit", ""),
+            "stray_pieces_dropped": len((rec.get("masks") or {}).get("stray_pieces_dropped", [])) if rec.get("masks") else "",
+            "mask_ms": rec["timing_ms"].get("mask", ""),
             "notes": row.get("notes", ""),
             "run_dir": rec["_run_dir"].name,
         })
@@ -277,6 +297,7 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
     garment_tiles = sorted(tiles["garment"], key=lambda t: (t[0] is None, t[0] if t[0] is not None else 0))
     _review_sheet(garment_tiles, batch_dir / "parse_review_sheet.png")
     _review_sheet(tiles["pose"], batch_dir / "pose_review_sheet.png")
+    _review_sheet(tiles["mask"], batch_dir / "mask_review_sheet.png")
 
     unexpected = [s["id"] for s in summary if not s["as_expected"]]
     print(f"done: {len(summary)} runs, {sum(s['status'] == 'rejected' for s in summary)} rejected, "

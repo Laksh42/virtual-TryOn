@@ -48,6 +48,9 @@ class ParseModelConfig:
     cache_dir: str
     device: str
     garment_label_ids: list[int]
+    background_label_ids: list[int]
+    arm_label_ids: list[int]
+    lower_garment_label_ids: list[int]
 
 
 @dataclass
@@ -108,13 +111,20 @@ class MaskConfig:
     dilate_frac: float
     feather_frac: float
     protect_hands_forearms: bool
+    protect_label_ids: list[int]
+    protect_yields_to_m_new_label_ids: list[int]
+    stray_min_overlap_frac: float
+    stray_lower_border_frac: float
 
 
 @dataclass
 class CategoryConfig:
     hem_frac_shoulder_to_hip: float
+    shoulder_rise_frac: float
     sleeve_frac_upper_arm: float
+    sleeve_width_frac: float
     collar_offset_frac: float
+    neck_width_frac: float
 
 
 @dataclass
@@ -330,6 +340,8 @@ def validate(cfg: Config) -> None:
     # mask
     _between(cfg.mask.dilate_frac, 0.0, 1.0, "mask.dilate_frac")
     _between(cfg.mask.feather_frac, 0.0, 1.0, "mask.feather_frac")
+    _between(cfg.mask.stray_min_overlap_frac, 0.0, 1.0, "mask.stray_min_overlap_frac")
+    _between(cfg.mask.stray_lower_border_frac, 0.0, 1.0, "mask.stray_lower_border_frac")
 
     # categories
     for name, cat in cfg.categories.items():
@@ -337,6 +349,9 @@ def validate(cfg: Config) -> None:
         _between(cat.hem_frac_shoulder_to_hip, 0.0, 3.0, f"{p}.hem_frac_shoulder_to_hip")
         _between(cat.sleeve_frac_upper_arm, 0.0, 1.0, f"{p}.sleeve_frac_upper_arm")
         _between(cat.collar_offset_frac, 0.0, 1.0, f"{p}.collar_offset_frac")
+        _between(cat.shoulder_rise_frac, 0.0, 1.0, f"{p}.shoulder_rise_frac")
+        _between(cat.sleeve_width_frac, 0.0, 2.0, f"{p}.sleeve_width_frac")
+        _between(cat.neck_width_frac, 0.0, 1.0, f"{p}.neck_width_frac")
 
     # colour_match
     _one_of(cfg.colour_match.method, COLOUR_MATCH_METHODS, "colour_match.method")

@@ -110,9 +110,48 @@ Claude's screening found (details in `pipeline/parse.py` header, D-023):
 - p12: fragments of the striped shorts marked as shirt; p36: one small blob at the hip
 - p35, p13, p14: shirt split into pieces by hair / an arm (real garment — fine)
 - p29: lowest agreement with VITON-HD's reference (0.72), but our mask covers the whole tee
-- [ ] Upper-clothes region correct on all images (list any that are not)
-- [ ] Failure patterns confirmed / corrected (Claude records them in `pipeline/parse.py`)
-- [ ] Phase 2 gate cleared — Claude may start Phase 3
+- [x] Upper-clothes region correct — owner confirmed observations and edge cases (2026-12-07)
+- [x] Failure patterns confirmed by owner (2026-12-07)
+- [x] Phase 2 gate cleared by owner (2026-12-07)
+
+---
+
+## Now — Phase 3 gate (masks) — tuning loop, expect several rounds
+
+### 9. Tune the mask constants until the masks are right on every image
+**The loop** (≈20 s per round):
+1. Edit the constants in `config.yaml` → `categories: tshirt_short_sleeve:` (and `mask:` if needed)
+2. `source .venv/bin/activate && python tryon.py --batch`
+3. Open `outputs/batch_<latest>/mask_review_sheet.png` (all 49 at once). Zoom into one image with
+   `run_..._pNN_.../debug/04_mask_old.png`, `04_mask_new.png`, `04_mask_edit.png`
+
+**Colours:** blue outline = M_old (old shirt, stray pieces removed) · yellow outline = M_new (predicted new tee)
+· red tint/outline = M_edit (what will be regenerated) · magenta = protected pixels cut out of the edit
+(hair, face/neck above the collar, forearms + hands). In `04_mask_old.png`, magenta = dropped stray pieces.
+
+**Constants and what they move** (fractions of shoulder width unless stated):
+| key | moves | now |
+|---|---|---|
+| `hem_frac_shoulder_to_hip` | hem height (1.0 = hip landmark) | 1.05 |
+| `shoulder_rise_frac` | top edge of shoulders | 0.08 |
+| `sleeve_frac_upper_arm` | sleeve length along the upper arm | 0.55 |
+| `sleeve_width_frac` | sleeve opening width | 0.38 |
+| `collar_offset_frac` | neckline depth | 0.06 |
+| `neck_width_frac` | neck opening width | 0.36 |
+| `mask.dilate_frac` | how far M_edit extends beyond the union | 0.04 |
+| `mask.stray_lower_border_frac` | stray-fragment cut-off (D-024) | 0.45 |
+
+**Claude's screening notes (not a judgement of correctness):**
+- With hem 1.05 the yellow hem sits clearly below most current hems, into the jeans/skirt waistband
+  (e.g. p01, p04, p11) — the regenerated area includes the top of the lower garment.
+- The shoulder top edge shows small rectangular steps where the torso band meets the sleeves.
+- p12's shorts fragments are dropped; p13/p14/p35 split pieces kept (D-024). Neck skin under the new
+  collar is now editable on scoop/V sources p05, p15, p27, p49 (D-025).
+
+- [ ] Masks correct across the set — **explicitly including** curvy p13, maternity p14, oversized p43, baggy p46
+- [ ] Protect rules confirmed: hair always copied; face/neck copied above the collar; forearms + hands copied (D-002c, D-025)
+- [ ] Stray-piece rule confirmed (D-024)
+- [ ] Phase 3 gate cleared — Claude may start Phase 4
 
 ---
 
@@ -120,7 +159,6 @@ Claude's screening found (details in `pipeline/parse.py` header, D-023):
 
 | Phase | What you do |
 |---|---|
-| 3 | Inspect mask overlays; tune category constants in `config.yaml`; approve the hands/forearm protect-mask idea |
 | 5 | Look at first real generations |
 | 6 | Zoom to 200% on mask boundaries for ≥10 images |
 | 9 | Shoot the 16-image own-capture set (Claude will tell you the framing to match) and 10 garment photos (flat lay / ghost mannequin, white background). Get consent from anyone photographed — images go to a third-party Space |

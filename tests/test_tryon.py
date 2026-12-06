@@ -59,7 +59,11 @@ def test_run_writes_run_json_and_debug(tmp_path, images, fake_pose):
     assert (run_dir / "debug" / "01_validation.json").is_file()
     for name in ("02_parse_overlay.png", "02_parse_labels.png", "03_pose_overlay.png"):
         assert (run_dir / "debug" / name).is_file(), name
-    assert data["stages_completed"] == ["validate", "pose", "parse"]
+    assert data["stages_completed"] == ["validate", "pose", "parse", "masks"]
+    for name in ("04_mask_old.png", "04_mask_new.png", "04_mask_edit.png"):
+        assert (run_dir / "debug" / name).is_file(), name
+    assert data["masks"]["px_frac"]["m_edit"] > 0
+    assert "mask" in data["timing_ms"]
     assert data["parse"]["garment_px_frac"] == pytest.approx(300 * 170 / (1024 * 768), abs=1e-4)
     assert data["parse"]["reference_iou"] is None  # no reference map for pX
     assert "parse" in data["timing_ms"]
