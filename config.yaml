@@ -12,9 +12,11 @@ run:
 
 models:
   parse:
-    id: mattmdjaga/segformer_b2_clothes   # VERIFY THIS EXISTS (Phase 2)
+    id: mattmdjaga/segformer_b2_clothes   # verified 2026-12-07: exists, ATR-trained, 18 labels (D-021)
+    revision: 584abc1e1d260e23c0fc627c5217a09b2b461046   # pinned commit, so results are reproducible
+    cache_dir: models/hf                  # weights download here (gitignored), not ~/.cache
     device: auto                          # auto | mps | cpu
-    garment_label_ids: [4, 7]             # VERIFY against the model's label map (Phase 2)
+    garment_label_ids: [4, 7]             # verified: 4 = Upper-clothes, 7 = Dress (checked against id2label at load)
   pose:
     backend: mediapipe
     model_path: models/pose_landmarker_heavy.task   # D-019: heavy for keypoint accuracy (~30 MB, <1 s/image on CPU)
@@ -44,7 +46,7 @@ validation:
   max_persons: 1
   require_full_torso: true                # shoulders + hips must be visible and inside the frame, else TORSO_OCCLUDED
   hip_below_frame_max_frac: 0.10          # hips may sit this far (fraction of image height) below the bottom edge; flag `torso_cropped` (p05)
-  max_torso_yaw_deg: 40                   # PLACEHOLDER: body turned beyond this -> POSE_OFF_AXIS. Eval: median 13, max 37 (p14) — OWNER DECIDES
+  max_torso_yaw_deg: 40                   # body turned beyond this -> POSE_OFF_AXIS. Eval: median 13, max 37 (p14). Owner set 40 (2026-12-07)
   max_shoulder_tilt_deg: 15               # PLACEHOLDER: shoulder line tilted beyond this -> POSE_OFF_AXIS
   torso_inner_frac: 0.8                   # central fraction of torso width that counts as "the torso" for occlusion
   forearm_on_torso_min_frac: 0.3          # eval: all 0.0 except p04 0.6, p43 0.7, p47 0.52+0.71. A forearm (elbow->wrist) with at least this fraction over the torso counts as occluding
@@ -79,6 +81,8 @@ eval:
   manifest: eval/manifest.csv
   rubric: eval/rubric.md
   reference_parse_dir: eval/reference_parse     # VITON-HD's own parse maps, for pre-screening ours (D-011)
+  reference_garment_label_ids: [5, 6, 7]        # VITON-HD (LIP-style) labels: 5 upper-clothes, 6 dress, 7 coat
+  parse_iou_flag_below: 0.85                    # pre-screen only: flag parses whose garment IoU vs reference is below this
   dataset_root: /Volumes/Storage/datasets/VITON-HD/test   # external drive; needed only to re-sample (D-017)
   curated_list: eval/curated_ids.csv            # the 50 VITON-HD ids, hand-curated (D-018)
   lowres_test_long_edge_px: 512                 # synthetic low-resolution reject case (p51) is p01 downscaled to this

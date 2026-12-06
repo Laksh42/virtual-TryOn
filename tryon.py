@@ -8,8 +8,8 @@
 Overrides exist only for `run.*` keys (CLAUDE.md §7.4). They apply to this invocation only, are never
 written back to the config, and every active override is recorded in run.json under `overrides`.
 
-Built so far: Phase 1 (load, validate). Later stages are added phase by phase; until then a run that
-passes validation ends with status "partial".
+Built so far: Phase 1 (load, validate) and Phase 2 (parse, pose overlays). Later stages are added phase
+by phase; until then a run that passes validation ends with status "partial".
 """
 
 from __future__ import annotations
@@ -24,12 +24,17 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from config_schema import DEFAULT_CONFIG_PATH, ConfigError, load_config, project_path, validate as validate_config
-from pipeline import pose as pose_mod
-from pipeline.images import load_image
-from pipeline.validate import validate
+import numpy as np
 
-STAGES_BUILT = ["validate"]
+from config_schema import DEFAULT_CONFIG_PATH, ConfigError, load_config, project_path, validate as validate_config
+from pipeline import parse as parse_mod
+from pipeline import pose as pose_mod
+from pipeline.images import load_image, save_image, side_by_side
+from pipeline.validate import inner_torso_polygon, validate
+
+STAGES_BUILT = ["validate", "parse", "pose"]
+REVIEW_TILE_HEIGHT = 320   # display-only: tile height in the batch review contact sheets
+REVIEW_SHEET_COLUMNS = 10  # display-only
 RUN_OVERRIDE_FLAGS = {  # argparse dest -> config key
     "person": "run.person",
     "garment": "run.garment",
@@ -95,7 +100,24 @@ def apply_overrides(cfg, args) -> dict:
 # ---------------------------------------------------------------- one run
 
 
-def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path, landmarker,
+def load_models(cfg) -> dict:
+    """Load every model once (reused across a batch)."""
+    model_path = pose_mod.ensure_model(project_path(cfg.models.pose.model_path), cfg.models.pose.model_url)
+    landmarker = pose_mod.load_landmarker(model_path, cfg.models.pose.num_poses,
+                                          cfg.models.pose.min_detection_confidence)
+    parser = parse_mod.load_parser(cfg.models.parse.id, cfg.models.parse.revision,
+                                   project_path(cfg.models.parse.cache_dir), cfg.models.parse.device,
+                                   cfg.models.parse.garment_label_ids)
+    return {"landmarker": landmarker, "parser": parser}
+
+
+def _reference_parse_path(cfg, person: Path, manifest_id: str | None) -> Path | None:
+    """VITON-HD's own parse map for this person, if we have it (pre-screen only)."""
+    path = project_path(cfg.eval.reference_parse_dir) / f"{manifest_id or person.stem}.png"
+    return path if path.is_file() else None
+
+
+def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path, models: dict,
             overrides: dict, extra: dict | None = None) -> dict:
     """Run the pipeline for one (person, garment) pair. Always writes run.json; never raises."""
     t_total = time.perf_counter()
@@ -119,6 +141,7 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
     if extra:
         record.update(extra)
     validation = None
+    review = {}  # in-memory panels for batch contact sheets
     try:
         t = time.perf_counter()
         image = load_image(person)
@@ -128,7 +151,7 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
         poses = None
         if max(image.shape[:2]) >= cfg.validation.min_long_edge_px:  # skip the model on frames rejected anyway
             t = time.perf_counter()
-            poses = pose_mod.detect_poses(landmarker, image)
+            poses = pose_mod.detect_poses(models["landmarker"], image)
             record["timing_ms"]["pose"] = _ms(t)
 
         t = time.perf_counter()
@@ -137,12 +160,49 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
         record["flags"] = validation["flags"]
         record["stages_completed"].append("validate")
 
+        if poses:
+            torso_poly = inner_torso_polygon(poses[0], cfg.validation.torso_inner_frac)
+            pose_img = pose_mod.pose_overlay(image, poses[0], cfg.models.pose.min_visibility, torso_poly,
+                                             validation.get("measurements"))
+            review["pose"] = pose_img
+            record["stages_completed"].append("pose")
+            if cfg.run.debug:
+                save_image(pose_img, run_dir / "debug" / "03_pose_overlay.png")
+
         if not validation["passed"]:
             record["status"] = "rejected"
             record["rejection_code"] = validation["rejection_code"]
             record["rejection_detail"] = validation["detail"]
         else:
-            record["status"] = "partial"  # later stages not built yet (Phase 1)
+            t = time.perf_counter()
+            labels = parse_mod.parse_image(models["parser"], image)
+            garment_region = parse_mod.garment_mask(labels, cfg.models.parse.garment_label_ids)
+            record["timing_ms"]["parse"] = _ms(t)
+            id2label = models["parser"][3]
+            parse_info = {
+                "model": f"{cfg.models.parse.id}@{cfg.models.parse.revision[:12]}",
+                "garment_label_ids": cfg.models.parse.garment_label_ids,
+                "garment_px_frac": round(float(garment_region.mean()), 4),
+                "label_px_frac": {id2label[int(k)]: round(float(v) / labels.size, 4)
+                                  for k, v in zip(*np.unique(labels, return_counts=True))},
+                "garment_components": parse_mod.garment_components(garment_region),
+                "reference_iou": None,
+            }
+            ref_path = _reference_parse_path(cfg, person, record.get("manifest_id"))
+            if ref_path is not None:
+                iou = parse_mod.garment_iou(garment_region, parse_mod.load_reference_labels(ref_path),
+                                            cfg.eval.reference_garment_label_ids)
+                parse_info["reference_iou"] = None if iou is None else round(iou, 4)
+                if iou is not None and iou < cfg.eval.parse_iou_flag_below:
+                    record["flags"].append("parse_differs_from_reference")
+            record["parse"] = parse_info
+            record["stages_completed"].append("parse")
+            review["garment"] = parse_mod.garment_highlight(image, garment_region)
+            if cfg.run.debug:
+                save_image(parse_mod.parse_overlay(image, labels, garment_region, id2label),
+                           run_dir / "debug" / "02_parse_overlay.png")
+                save_image(labels, run_dir / "debug" / "02_parse_labels.png")  # raw label ids, reused in Phase 3
+            record["status"] = "partial"  # later stages not built yet
     except Exception as exc:  # noqa: BLE001 — a run must always leave a record
         record["status"] = "error"
         record["error"] = f"{type(exc).__name__}: {exc}"
@@ -154,14 +214,15 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
     _write_json(run_dir / "run.json", record)
     record["_run_dir"] = run_dir
     record["_validation"] = validation
+    record["_review"] = review
     return record
 
 
 # ---------------------------------------------------------------- batch
 
 
-def run_batch(cfg, config_path: Path, landmarker, overrides: dict) -> int:
-    """Paired batch over every manifest row. Writes summary.csv + arm-angle plot into the batch folder."""
+def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
+    """Paired batch over every manifest row. Writes summary.csv, the validation plot and review sheets."""
     manifest = project_path(cfg.eval.manifest)
     with manifest.open(newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -169,9 +230,14 @@ def run_batch(cfg, config_path: Path, landmarker, overrides: dict) -> int:
     print(f"batch: {len(rows)} rows from {_rel(manifest)} -> {_rel(batch_dir)}")
 
     summary = []
+    tiles = {"garment": [], "pose": []}
     for row in rows:
         rec = run_one(cfg, config_path, project_path(row["person"]), project_path(row["garment"]), batch_dir,
-                      landmarker, overrides, extra={"manifest_id": row["id"]})
+                      models, overrides, extra={"manifest_id": row["id"]})
+        iou = (rec.get("parse") or {}).get("reference_iou")
+        for kind, panel in rec["_review"].items():
+            label = row["id"] if kind == "pose" or iou is None else f"{row['id']} IoU {iou:.2f}"
+            tiles[kind].append((iou if kind == "garment" else 0, label, panel))
         meas = (rec["_validation"] or {}).get("measurements", {})
         angles = meas.get("arm_torso_angle_deg", {})
         forearms = meas.get("forearm_on_torso_frac", {})
@@ -191,6 +257,11 @@ def run_batch(cfg, config_path: Path, landmarker, overrides: dict) -> int:
             "shoulder_tilt_deg": _fmt(meas.get("shoulder_tilt_deg")),
             "forearm_on_torso_left": _fmt(forearms.get("left")),
             "forearm_on_torso_right": _fmt(forearms.get("right")),
+            "parse_garment_px_frac": (rec.get("parse") or {}).get("garment_px_frac", ""),
+            "parse_iou_vs_reference": "" if iou is None else iou,
+            "parse_components": ((rec.get("parse") or {}).get("garment_components") or {}).get("count", ""),
+            "parse_stray_px_frac": ((rec.get("parse") or {}).get("garment_components") or {}).get("stray_px_frac", ""),
+            "parse_ms": rec["timing_ms"].get("parse", ""),
             "notes": row.get("notes", ""),
             "run_dir": rec["_run_dir"].name,
         })
@@ -202,12 +273,36 @@ def run_batch(cfg, config_path: Path, landmarker, overrides: dict) -> int:
         writer.writeheader()
         writer.writerows(summary)
     _plot_distributions(summary, cfg.validation, batch_dir / "validation_distributions.png")
+    # Parse review: worst agreement with the VITON-HD reference first, so problems surface at the top.
+    garment_tiles = sorted(tiles["garment"], key=lambda t: (t[0] is None, t[0] if t[0] is not None else 0))
+    _review_sheet(garment_tiles, batch_dir / "parse_review_sheet.png")
+    _review_sheet(tiles["pose"], batch_dir / "pose_review_sheet.png")
 
     unexpected = [s["id"] for s in summary if not s["as_expected"]]
     print(f"done: {len(summary)} runs, {sum(s['status'] == 'rejected' for s in summary)} rejected, "
           f"{len(unexpected)} not as expected {unexpected}")
+    ious = [s["parse_iou_vs_reference"] for s in summary if s["parse_iou_vs_reference"] != ""]
+    if ious:
+        low = [s["id"] for s in summary if s["parse_iou_vs_reference"] != ""
+               and s["parse_iou_vs_reference"] < cfg.eval.parse_iou_flag_below]
+        print(f"parse vs VITON-HD reference: median IoU {float(np.median(ious)):.3f}, min {min(ious):.3f}; "
+              f"below {cfg.eval.parse_iou_flag_below}: {low}")
     print(f"summary: {_rel(batch_dir / 'summary.csv')}")
     return 0 if not unexpected else 1
+
+
+def _review_sheet(tiles: list, path: Path) -> None:
+    """Grid of labelled panels (display only)."""
+    if not tiles:
+        return
+    rows = []
+    for i in range(0, len(tiles), REVIEW_SHEET_COLUMNS):
+        chunk = tiles[i:i + REVIEW_SHEET_COLUMNS]
+        rows.append(side_by_side([t[2] for t in chunk], height=REVIEW_TILE_HEIGHT, labels=[t[1] for t in chunk],
+                                 gap_px=4))
+    width = max(r.shape[1] for r in rows)
+    rows = [np.pad(r, ((0, 4), (0, width - r.shape[1]), (0, 0)), constant_values=255) for r in rows]
+    save_image(np.concatenate(rows, axis=0), path)
 
 
 def _fmt(x):
@@ -272,17 +367,14 @@ def main(argv=None) -> int:
         print(f"CONFIG ERROR: {exc}", file=sys.stderr)
         return 2
 
-    model_path = pose_mod.ensure_model(project_path(cfg.models.pose.model_path), cfg.models.pose.model_url)
-    landmarker = pose_mod.load_landmarker(model_path, cfg.models.pose.num_poses,
-                                          cfg.models.pose.min_detection_confidence)
-
+    models = load_models(cfg)
     try:
         if args.batch:
-            return run_batch(cfg, config_path, landmarker, overrides)
+            return run_batch(cfg, config_path, models, overrides)
         rec = run_one(cfg, config_path, project_path(cfg.run.person), project_path(cfg.run.garment),
-                      project_path(cfg.run.out_dir), landmarker, overrides)
+                      project_path(cfg.run.out_dir), models, overrides)
     finally:
-        landmarker.close()
+        models["landmarker"].close()
     print(f"{rec['status']}: {rec['rejection_code'] or ''} {rec['rejection_detail'] or ''} flags={rec['flags']}")
     if rec["status"] == "error":
         print(rec["error"], file=sys.stderr)

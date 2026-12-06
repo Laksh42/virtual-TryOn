@@ -65,7 +65,7 @@ def side_by_side(images: list[np.ndarray], height: int, labels: list[str] | None
         tile = cv2.resize(img, (width, height), interpolation=cv2.INTER_AREA)
         if labels is not None:
             tile = tile.copy()
-            scale = height / 800  # text size follows tile height; cosmetic only
+            scale = height / 400  # text size follows tile height; cosmetic only
             thickness = max(1, round(2 * scale))
             org = (round(10 * scale), round(35 * scale))
             cv2.putText(tile, labels[i], org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thickness + 2, cv2.LINE_AA)

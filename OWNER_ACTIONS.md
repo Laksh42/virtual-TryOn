@@ -87,11 +87,32 @@ Each batch writes `outputs/batch_<time>/` with:
 
 Latest result (2026-12-06): **51 runs, 0 unexpected.** 49 pass; p47 (arms crossed) → `TORSO_OCCLUDED`,
 p51 (low-res) → `RESOLUTION_TOO_LOW`. Decide:
-- [ ] Every rejection reads right to you (only p47 and p51 are rejected)
+- [x] Every rejection reads right to you (only p47 and p51 are rejected)
 - [ ] **Turned bodies (`validation.max_torso_yaw_deg`, now 40):** p14 (maternity, visibly turned) measures 37°; everyone else ≤ 26°.
-      Keep 40 (p14 accepted) or lower to ~30 (p14 rejected as `POSE_OFF_AXIS`)?
-- [ ] **Arms close to body** stays a warning, not a rejection (`arms_close_action: warn`) — 46 of 49 accepted images have an arm < 15°
-- [ ] Phase 1 gate cleared — Claude may start Phase 2
+      Keep 40 (p14 accepted) or lower to ~30 (p14 rejected as `POSE_OFF_AXIS`)? → **Owner: keep 40** (2026-12-07)
+- [x] **Arms close to body** stays a warning, not a rejection (`arms_close_action: warn`) — 46 of 49 accepted images have an arm < 15°
+- [x] Phase 1 gate cleared by owner (2026-12-07)
+
+---
+
+## Now — Phase 2 gate (parse quality) — the most important manual step
+
+### 8. Inspect the 49 parse overlays
+Downstream quality is capped here: a wrong parse cannot be rescued later.
+Latest batch: `outputs/batch_20261207_002033/` (re-run any time: `python tryon.py --batch`)
+- `parse_review_sheet.png` — all 49, garment region tinted green with red outline, **worst agreement with VITON-HD's parse first**
+- `run_..._pNN_.../debug/02_parse_overlay.png` — full colour-coded parse + legend for one image (zoom here)
+- `pose_review_sheet.png`, `debug/03_pose_overlay.png` — keypoints (pose already validated in Phase 1)
+
+What to check per image: the **upper-clothes region is exactly the shirt** — nothing missing (collar, sleeves,
+hem, under hair) and nothing extra (shorts, arms, hair, background).
+Claude's screening found (details in `pipeline/parse.py` header, D-023):
+- p12: fragments of the striped shorts marked as shirt; p36: one small blob at the hip
+- p35, p13, p14: shirt split into pieces by hair / an arm (real garment — fine)
+- p29: lowest agreement with VITON-HD's reference (0.72), but our mask covers the whole tee
+- [ ] Upper-clothes region correct on all images (list any that are not)
+- [ ] Failure patterns confirmed / corrected (Claude records them in `pipeline/parse.py`)
+- [ ] Phase 2 gate cleared — Claude may start Phase 3
 
 ---
 
@@ -99,7 +120,6 @@ p51 (low-res) → `RESOLUTION_TOO_LOW`. Decide:
 
 | Phase | What you do |
 |---|---|
-| 2 | Inspect 50 parse overlays; note failure patterns |
 | 3 | Inspect mask overlays; tune category constants in `config.yaml`; approve the hands/forearm protect-mask idea |
 | 5 | Look at first real generations |
 | 6 | Zoom to 200% on mask boundaries for ≥10 images |

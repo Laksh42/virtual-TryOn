@@ -44,6 +44,8 @@ class RunConfig:
 @dataclass
 class ParseModelConfig:
     id: str
+    revision: str
+    cache_dir: str
     device: str
     garment_label_ids: list[int]
 
@@ -136,6 +138,8 @@ class EvalConfig:
     manifest: str
     rubric: str
     reference_parse_dir: str
+    reference_garment_label_ids: list[int]
+    parse_iou_flag_below: float
     dataset_root: str
     curated_list: str
     lowres_test_long_edge_px: int
@@ -344,6 +348,7 @@ def validate(cfg: Config) -> None:
 
     # eval
     _positive(cfg.eval.subsample, "eval.subsample")
+    _between(cfg.eval.parse_iou_flag_below, 0.0, 1.0, "eval.parse_iou_flag_below")
     _positive(cfg.eval.lowres_test_long_edge_px, "eval.lowres_test_long_edge_px")
     _one_of(cfg.eval.mode, EVAL_MODES, "eval.mode")
     for i, m in enumerate(cfg.eval.metrics):

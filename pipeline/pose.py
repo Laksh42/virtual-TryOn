@@ -89,3 +89,44 @@ def detect_poses(landmarker, image: np.ndarray) -> list[Pose]:
             world=np.array([[lm.x, lm.y, lm.z] for lm in world], dtype=np.float64),
         ))
     return poses
+
+
+# ---------------------------------------------------------------- debug overlay
+
+SKELETON = [  # upper-body connections drawn in the overlay
+    (L_SHOULDER, R_SHOULDER), (L_SHOULDER, L_ELBOW), (L_ELBOW, L_WRIST), (R_SHOULDER, R_ELBOW), (R_ELBOW, R_WRIST),
+    (L_SHOULDER, L_HIP), (R_SHOULDER, R_HIP), (L_HIP, R_HIP), (L_WRIST, L_INDEX), (R_WRIST, R_INDEX),
+]
+VISIBLE_COLOUR, HIDDEN_COLOUR, LINE_COLOUR, TORSO_COLOUR = (0, 220, 0), (255, 0, 0), (255, 255, 255), (255, 200, 0)
+
+
+def pose_overlay(image, pose: Pose, min_visibility: float, torso_polygon=None, measurements: dict | None = None):
+    """Keypoints (green = visible, red = below min_visibility), upper-body skeleton, inner torso polygon
+    used by the occlusion check, and the measured arm angles. Display-only colours."""
+    import cv2
+
+    out = image.copy()
+    h = image.shape[0]
+    t = max(1, round(h / 350))
+    r = max(3, round(h / 180))
+    pt = lambda i: tuple(int(round(v)) for v in pose.xy_px[i])  # noqa: E731
+    if torso_polygon is not None:
+        cv2.polylines(out, [np.round(torso_polygon).astype(np.int32)], True, TORSO_COLOUR, t, cv2.LINE_AA)
+    for a, b in SKELETON:
+        cv2.line(out, pt(a), pt(b), LINE_COLOUR, t + 1, cv2.LINE_AA)
+    for i in range(len(pose.xy_px)):
+        colour = VISIBLE_COLOUR if pose.visibility[i] >= min_visibility else HIDDEN_COLOUR
+        cv2.circle(out, pt(i), r, colour, -1, cv2.LINE_AA)
+        cv2.circle(out, pt(i), r, (0, 0, 0), 1, cv2.LINE_AA)
+    if measurements:
+        scale = h / 1400
+        lines = []
+        for side, angle in (measurements.get("arm_torso_angle_deg") or {}).items():
+            lines.append(f"{side} arm {'hidden' if angle is None else f'{angle:.0f} deg'}")
+        if measurements.get("torso_yaw_deg") is not None:
+            lines.append(f"yaw {measurements['torso_yaw_deg']:.0f}  tilt {measurements['shoulder_tilt_deg']:.0f}")
+        for k, text in enumerate(lines):
+            y = round((k + 1) * 34 * scale) + 8
+            cv2.putText(out, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), t + 2, cv2.LINE_AA)
+            cv2.putText(out, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), t, cv2.LINE_AA)
+    return out
