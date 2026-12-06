@@ -1,1 +1,51 @@
-id,build,source_garment_volume,source_garment_tone,hair_occlusion,foreign_object,pose,lighting,skin_tone,expect_reject,source
+id,person,garment,dataset_id,build,source_garment_type,source_garment_volume,source_garment_tone,hair_occlusion,foreign_object,pose,lighting,skin_tone,expect_reject,garment_in_scope,source,notes
+p01,eval/persons/p01.jpg,eval/garments/g01.jpg,00725_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain off-white
+p02,eval/persons/p02.jpg,eval/garments/g02.jpg,01161_00,,tee,loose,,,,,,,false,true,viton_hd_test,"plain navy, loose"
+p03,eval/persons/p03.jpg,eval/garments/g03.jpg,01428_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain yellow
+p04,eval/persons/p04.jpg,eval/garments/g04.jpg,03013_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain green
+p05,eval/persons/p05.jpg,eval/garments/g05.jpg,03168_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain black; pink-toned background
+p06,eval/persons/p06.jpg,eval/garments/g06.jpg,05857_00,,tee,fitted,,,,,,,false,true,viton_hd_test,"plain brown, textured slub"
+p07,eval/persons/p07.jpg,eval/garments/g07.jpg,05891_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain khaki V-neck
+p08,eval/persons/p08.jpg,eval/garments/g08.jpg,06647_00,,tee,loose,,,,,,,false,true,viton_hd_test,"plain white, boxy"
+p09,eval/persons/p09.jpg,eval/garments/g09.jpg,08239_00,,tee,loose,,,,,,,false,true,viton_hd_test,"plain orange, boxy"
+p10,eval/persons/p10.jpg,eval/garments/g10.jpg,08803_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain blue
+p11,eval/persons/p11.jpg,eval/garments/g11.jpg,09637_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain black
+p12,eval/persons/p12.jpg,eval/garments/g12.jpg,10087_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain teal V-neck
+p13,eval/persons/p13.jpg,eval/garments/g13.jpg,10177_00,plus,tee,fitted,,,,,,,false,true,viton_hd_test,"plain red, pocket; curvy build"
+p14,eval/persons/p14.jpg,eval/garments/g14.jpg,09199_00,maternity,tee,fitted,,,,,,,false,true,viton_hd_test,plain teal; maternity build
+p15,eval/persons/p15.jpg,eval/garments/g15.jpg,02167_00,,tee,fitted,,,,,,,false,true,viton_hd_test,plain black V-neck
+p16,eval/persons/p16.jpg,eval/garments/g16.jpg,00789_00,,tee,fitted,,yes,,,,,false,true,viton_hd_test,plain black; hair over shoulder
+p17,eval/persons/p17.jpg,eval/garments/g17.jpg,01036_00,,tee,loose,,,,,,,false,true,viton_hd_test,"stripes, boxy"
+p18,eval/persons/p18.jpg,eval/garments/g18.jpg,01416_00,,tee,fitted,,,,,,,false,true,viton_hd_test,stripes + text
+p19,eval/persons/p19.jpg,eval/garments/g19.jpg,03159_00,,tee,loose,,,,,,,false,true,viton_hd_test,"wide stripes, boxy"
+p20,eval/persons/p20.jpg,eval/garments/g20.jpg,05383_00,,tee,fitted,,,,,,,false,true,viton_hd_test,thin stripes
+p21,eval/persons/p21.jpg,eval/garments/g21.jpg,08780_00,,tee,fitted,,,,,,,false,true,viton_hd_test,stripes
+p22,eval/persons/p22.jpg,eval/garments/g22.jpg,09807_00,,tee,fitted,,,,,,,false,true,viton_hd_test,stripes V-neck
+p23,eval/persons/p23.jpg,eval/garments/g23.jpg,00583_00,,tee,fitted,,,,,,,false,true,viton_hd_test,large graphic
+p24,eval/persons/p24.jpg,eval/garments/g24.jpg,00739_00,,tee,fitted,,,,,,,false,true,viton_hd_test,chest graphic (KARL)
+p25,eval/persons/p25.jpg,eval/garments/g25.jpg,01035_00,,tee,fitted,,,,,,,false,true,viton_hd_test,text logo (DKNY)
+p26,eval/persons/p26.jpg,eval/garments/g26.jpg,01969_00,,tee,fitted,,,,,,,false,true,viton_hd_test,photo print (FRIENDS)
+p27,eval/persons/p27.jpg,eval/garments/g27.jpg,03935_00,,tee,fitted,,,,,,,false,true,viton_hd_test,small all-over print (polka)
+p28,eval/persons/p28.jpg,eval/garments/g28.jpg,05812_00,,tee,fitted,,,,,,,false,true,viton_hd_test,"text logo, skin-tone colour"
+p29,eval/persons/p29.jpg,eval/garments/g29.jpg,06186_00,,tee,fitted,,,,,,,false,true,viton_hd_test,large text graphic
+p30,eval/persons/p30.jpg,eval/garments/g30.jpg,07160_00,,tee,fitted,,,,,,,false,true,viton_hd_test,text logo (GAP)
+p31,eval/persons/p31.jpg,eval/garments/g31.jpg,07180_00,,tee,fitted,,,,,,,false,true,viton_hd_test,large graphic
+p32,eval/persons/p32.jpg,eval/garments/g32.jpg,08183_00,,tee,fitted,,,,,,,false,true,viton_hd_test,small all-over print
+p33,eval/persons/p33.jpg,eval/garments/g33.jpg,09097_00,,tee,fitted,,,,,,,false,true,viton_hd_test,text logo V-neck
+p34,eval/persons/p34.jpg,eval/garments/g34.jpg,01350_00,,tee,fitted,,,,,,,false,true,viton_hd_test,"small chest text, ringer collar"
+p35,eval/persons/p35.jpg,eval/garments/g35.jpg,04518_00,,tee,fitted,,,,,,,false,true,viton_hd_test,small chest text
+p36,eval/persons/p36.jpg,eval/garments/g36.jpg,08256_00,,tee,fitted,,,,,,,false,true,viton_hd_test,small chest text
+p37,eval/persons/p37.jpg,eval/garments/g37.jpg,09298_00,,tee,fitted,,,,,,,false,true,viton_hd_test,chest text
+p38,eval/persons/p38.jpg,eval/garments/g38.jpg,09757_00,,tee,fitted,,,,,,,false,true,viton_hd_test,small chest text
+p39,eval/persons/p39.jpg,eval/garments/g39.jpg,07194_00,,tee,fitted,,,,,,,false,true,viton_hd_test,velvet texture
+p40,eval/persons/p40.jpg,eval/garments/g40.jpg,05922_00,,tee,fitted,,,,,,,false,true,viton_hd_test,"marl texture, raglan"
+p41,eval/persons/p41.jpg,eval/garments/g41.jpg,01169_00,,tee,fitted,,,,,,,false,true,viton_hd_test,pocket tee
+p42,eval/persons/p42.jpg,eval/garments/g42.jpg,03716_00,,tee,fitted,,,,,,,false,true,viton_hd_test,"ringer tee, hand on hip"
+p43,eval/persons/p43.jpg,eval/garments/g43.jpg,01504_00,,tee,baggy,,,,,,,false,false,viton_hd_test,HARD CASE: oversized source garment; hand on chest
+p44,eval/persons/p44.jpg,eval/garments/g44.jpg,00006_00,,long_sleeve,fitted,,,,,,,false,false,viton_hd_test,HARD CASE: long-sleeve source: arms must become skin
+p45,eval/persons/p45.jpg,eval/garments/g45.jpg,00877_00,,long_sleeve,loose,,,,,,,false,false,viton_hd_test,HARD CASE: long-sleeve loose source
+p46,eval/persons/p46.jpg,eval/garments/g46.jpg,00884_00,,sweatshirt,baggy,,,,,,,false,false,viton_hd_test,HARD CASE: baggy sweatshirt source
+p47,eval/persons/p47.jpg,eval/garments/g47.jpg,04090_00,,long_sleeve,regular,,,,,,,true,false,viton_hd_test,HARD CASE: ARMS CROSSED: must be rejected
+p48,eval/persons/p48.jpg,eval/garments/g48.jpg,00709_00,,tank,regular,,,,,,,false,false,viton_hd_test,HARD CASE: tank source: shoulders must gain sleeves
+p49,eval/persons/p49.jpg,eval/garments/g49.jpg,02208_00,,cami,loose,,,,,,,false,false,viton_hd_test,HARD CASE: camisole source
+p50,eval/persons/p50.jpg,eval/garments/g50.jpg,00902_00,,tee,regular,,,,,,,false,true,viton_hd_test,HARD CASE: hand behind head occluding shoulder

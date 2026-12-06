@@ -1,0 +1,51 @@
+dataset_id,source_garment_type,source_garment_volume,build,hair_occlusion,expect_reject,garment_in_scope,notes
+00725_00,tee,fitted,,,false,true,plain off-white
+01161_00,tee,loose,,,false,true,"plain navy, loose"
+01428_00,tee,fitted,,,false,true,plain yellow
+03013_00,tee,fitted,,,false,true,plain green
+03168_00,tee,fitted,,,false,true,plain black; pink-toned background
+05857_00,tee,fitted,,,false,true,"plain brown, textured slub"
+05891_00,tee,fitted,,,false,true,plain khaki V-neck
+06647_00,tee,loose,,,false,true,"plain white, boxy"
+08239_00,tee,loose,,,false,true,"plain orange, boxy"
+08803_00,tee,fitted,,,false,true,plain blue
+09637_00,tee,fitted,,,false,true,plain black
+10087_00,tee,fitted,,,false,true,plain teal V-neck
+10177_00,tee,fitted,plus,,false,true,"plain red, pocket; curvy build"
+09199_00,tee,fitted,maternity,,false,true,plain teal; maternity build
+02167_00,tee,fitted,,,false,true,plain black V-neck
+00789_00,tee,fitted,,yes,false,true,plain black; hair over shoulder
+01036_00,tee,loose,,,false,true,"stripes, boxy"
+01416_00,tee,fitted,,,false,true,stripes + text
+03159_00,tee,loose,,,false,true,"wide stripes, boxy"
+05383_00,tee,fitted,,,false,true,thin stripes
+08780_00,tee,fitted,,,false,true,stripes
+09807_00,tee,fitted,,,false,true,stripes V-neck
+00583_00,tee,fitted,,,false,true,large graphic
+00739_00,tee,fitted,,,false,true,chest graphic (KARL)
+01035_00,tee,fitted,,,false,true,text logo (DKNY)
+01969_00,tee,fitted,,,false,true,photo print (FRIENDS)
+03935_00,tee,fitted,,,false,true,small all-over print (polka)
+05812_00,tee,fitted,,,false,true,"text logo, skin-tone colour"
+06186_00,tee,fitted,,,false,true,large text graphic
+07160_00,tee,fitted,,,false,true,text logo (GAP)
+07180_00,tee,fitted,,,false,true,large graphic
+08183_00,tee,fitted,,,false,true,small all-over print
+09097_00,tee,fitted,,,false,true,text logo V-neck
+01350_00,tee,fitted,,,false,true,"small chest text, ringer collar"
+04518_00,tee,fitted,,,false,true,small chest text
+08256_00,tee,fitted,,,false,true,small chest text
+09298_00,tee,fitted,,,false,true,chest text
+09757_00,tee,fitted,,,false,true,small chest text
+07194_00,tee,fitted,,,false,true,velvet texture
+05922_00,tee,fitted,,,false,true,"marl texture, raglan"
+01169_00,tee,fitted,,,false,true,pocket tee
+03716_00,tee,fitted,,,false,true,"ringer tee, hand on hip"
+01504_00,tee,baggy,,,false,false,HARD CASE: oversized source garment; hand on chest
+00006_00,long_sleeve,fitted,,,false,false,HARD CASE: long-sleeve source: arms must become skin
+00877_00,long_sleeve,loose,,,false,false,HARD CASE: long-sleeve loose source
+00884_00,sweatshirt,baggy,,,false,false,HARD CASE: baggy sweatshirt source
+04090_00,long_sleeve,regular,,,true,false,HARD CASE: ARMS CROSSED: must be rejected
+00709_00,tank,regular,,,false,false,HARD CASE: tank source: shoulders must gain sleeves
+02208_00,cami,loose,,,false,false,HARD CASE: camisole source
+00902_00,tee,regular,,,false,true,HARD CASE: hand behind head occluding shoulder

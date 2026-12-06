@@ -5,7 +5,7 @@
 
 run:
   person:   eval/persons/p01.jpg
-  garment:  eval/garments/g01.png
+  garment:  eval/garments/g01.jpg
   category: tshirt_short_sleeve
   out_dir:  outputs/
   debug:    true
@@ -70,6 +70,9 @@ eval:
   garments_dir: eval/garments
   manifest: eval/manifest.csv
   rubric: eval/rubric.md
+  reference_parse_dir: eval/reference_parse     # VITON-HD's own parse maps, for pre-screening ours (D-011)
+  dataset_root: /Volumes/Storage/datasets/VITON-HD/test   # external drive; needed only to re-sample (D-017)
+  curated_list: eval/curated_ids.csv            # the 50 VITON-HD ids, hand-curated (D-018)
   subsample: 50
   mode: paired                            # paired | unpaired
   metrics: [ssim, lpips]                  # deprioritised for now (D-009)

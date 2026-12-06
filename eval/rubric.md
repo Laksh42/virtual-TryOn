@@ -1,7 +1,6 @@
 # Scoring Rubric — Virtual Try-On Outputs
 
-> **DRAFT written by Claude at the owner's request (D-015). The owner must read and edit this before any
-> output is produced.** Once outputs exist, do not change the definitions, only add clarifying examples.
+> Drafted by Claude at the owner's request (D-015); **approved by the owner on 2026-12-06.** Once outputs exist, do not change the definitions, only add clarifying examples.
 > Defining "acceptable" after seeing results is how goalposts move.
 
 ## How to score

@@ -48,7 +48,7 @@ Score 1–5 on each of:
 
 For each, write in your own words **what a 3 means** (optionally also 1 and 5).
 
-- [ ] `eval/rubric.md` reviewed / edited by you
+- [x] `eval/rubric.md` reviewed — approved as-is by owner (2026-12-06)
 
 ### 4. Confirm the Phase 0 checks
 Claude ran these on 2026-12-05 (all passed); re-run yourself with
@@ -66,7 +66,13 @@ Claude ran these on 2026-12-05 (all passed); re-run yourself with
 Checked: **no access form needed** — direct Google Drive link, CC BY-NC 4.0 (D-011). Note: women only.
 **Blocker: only ~7.6 GB free on disk.** The archive is several GB zipped and more unzipped.
 Claude keeps only 50 pairs in `eval/`, but the full archive must land on disk first.
-- [ ] Free up **~15 GB** (or tell Claude to use an external drive path for the temporary download)
+- [x] Resolved: dataset stored on external drive `/Volumes/Storage/datasets/VITON-HD/` (2026-12-06). Drive must be connected only when re-sampling eval images.
+
+### 6. Approve the curated eval set (D-018)
+Open `outputs/eval_persons_contact_sheet.png` and `outputs/eval_garments_contact_sheet.png`.
+p01–p42 are normal short-sleeve tee cases, p43–p50 are deliberate hard cases. Swap any id by editing
+`eval/curated_ids.csv`, then `python eval/prepare_vitonhd.py --force` (drive connected).
+- [ ] Eval set approved
 
 ---
 

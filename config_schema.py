@@ -127,6 +127,9 @@ class EvalConfig:
     garments_dir: str
     manifest: str
     rubric: str
+    reference_parse_dir: str
+    dataset_root: str
+    curated_list: str
     subsample: int
     mode: str
     metrics: list[str]
