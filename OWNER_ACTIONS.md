@@ -76,11 +76,29 @@ p01–p42 are normal short-sleeve tee cases, p43–p50 are deliberate hard cases
 
 ---
 
+## Now — Phase 1 gate (validation)
+
+### 7. Review the validation results
+Run it yourself: `source .venv/bin/activate && python tryon.py --batch` (≈10 s for 51 images).
+Each batch writes `outputs/batch_<time>/` with:
+- `summary.csv` — one row per image: status, rejection code + reason, flags, and every measurement
+- `validation_distributions.png` — arm angle, torso yaw, shoulder tilt, forearm-over-torso, with thresholds drawn in
+- one `run_.../run.json` per image
+
+Latest result (2026-12-06): **51 runs, 0 unexpected.** 49 pass; p47 (arms crossed) → `TORSO_OCCLUDED`,
+p51 (low-res) → `RESOLUTION_TOO_LOW`. Decide:
+- [ ] Every rejection reads right to you (only p47 and p51 are rejected)
+- [ ] **Turned bodies (`validation.max_torso_yaw_deg`, now 40):** p14 (maternity, visibly turned) measures 37°; everyone else ≤ 26°.
+      Keep 40 (p14 accepted) or lower to ~30 (p14 rejected as `POSE_OFF_AXIS`)?
+- [ ] **Arms close to body** stays a warning, not a rejection (`arms_close_action: warn`) — 46 of 49 accepted images have an arm < 15°
+- [ ] Phase 1 gate cleared — Claude may start Phase 2
+
+---
+
 ## Later — only when that phase arrives
 
 | Phase | What you do |
 |---|---|
-| 1 | Read every rejection on the 50 eval images; approve or adjust thresholds (incl. the arm-angle distribution plot) |
 | 2 | Inspect 50 parse overlays; note failure patterns |
 | 3 | Inspect mask overlays; tune category constants in `config.yaml`; approve the hands/forearm protect-mask idea |
 | 5 | Look at first real generations |

@@ -17,7 +17,8 @@ models:
     garment_label_ids: [4, 7]             # VERIFY against the model's label map (Phase 2)
   pose:
     backend: mediapipe
-    model_path: models/pose_landmarker_lite.task
+    model_path: models/pose_landmarker_heavy.task   # D-019: heavy for keypoint accuracy (~30 MB, <1 s/image on CPU)
+    model_url: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task
     min_visibility: 0.30
     min_detection_confidence: 0.35
     num_poses: 2                          # detect up to 2 so MULTIPLE_PERSONS can fire; must be > validation.max_persons
@@ -38,9 +39,16 @@ validation:
   min_long_edge_px: 1024                  # REVIEW-LATER D-001: lowered from 1536 to admit VITON-HD (1024x768)
   arm_torso_angle_min_deg: 15             # PLACEHOLDER D-002: set from the measured distribution in Phase 1
   arm_torso_angle_max_deg: 60             # PLACEHOLDER D-002
-  arms_close_action: warn                 # warn | reject — arms below min angle: flag in run.json, or reject ARMS_TOO_CLOSE
+  arms_close_action: warn                 # warn | reject — arm below min angle: flag `arms_close`, or reject ARMS_TOO_CLOSE
+  arms_wide_action: warn                  # warn | reject — arm above max angle: flag `arms_raised`, or reject POSE_OFF_AXIS
   max_persons: 1
-  require_full_torso: true                # REVIEW-LATER D-002: VITON-HD crops near the hips
+  require_full_torso: true                # shoulders + hips must be visible and inside the frame, else TORSO_OCCLUDED
+  hip_below_frame_max_frac: 0.10          # hips may sit this far (fraction of image height) below the bottom edge; flag `torso_cropped` (p05)
+  max_torso_yaw_deg: 40                   # PLACEHOLDER: body turned beyond this -> POSE_OFF_AXIS. Eval: median 13, max 37 (p14) — OWNER DECIDES
+  max_shoulder_tilt_deg: 15               # PLACEHOLDER: shoulder line tilted beyond this -> POSE_OFF_AXIS
+  torso_inner_frac: 0.8                   # central fraction of torso width that counts as "the torso" for occlusion
+  forearm_on_torso_min_frac: 0.3          # eval: all 0.0 except p04 0.6, p43 0.7, p47 0.52+0.71. A forearm (elbow->wrist) with at least this fraction over the torso counts as occluding
+  forearms_on_torso_reject_count: 2       # this many occluding forearms (arms crossed) -> TORSO_OCCLUDED; fewer -> flag `forearm_on_torso`
 
 mask:
   # Sizes are fractions of shoulder width (D-007), so they scale with image resolution.
@@ -73,6 +81,7 @@ eval:
   reference_parse_dir: eval/reference_parse     # VITON-HD's own parse maps, for pre-screening ours (D-011)
   dataset_root: /Volumes/Storage/datasets/VITON-HD/test   # external drive; needed only to re-sample (D-017)
   curated_list: eval/curated_ids.csv            # the 50 VITON-HD ids, hand-curated (D-018)
+  lowres_test_long_edge_px: 512                 # synthetic low-resolution reject case (p51) is p01 downscaled to this
   subsample: 50
   mode: paired                            # paired | unpaired
   metrics: [ssim, lpips]                  # deprioritised for now (D-009)

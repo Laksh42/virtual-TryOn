@@ -52,6 +52,7 @@ class ParseModelConfig:
 class PoseModelConfig:
     backend: str
     model_path: str
+    model_url: str
     min_visibility: float
     min_detection_confidence: float
     num_poses: int
@@ -89,8 +90,15 @@ class ValidationConfig:
     arm_torso_angle_min_deg: float
     arm_torso_angle_max_deg: float
     arms_close_action: str
+    arms_wide_action: str
     max_persons: int
     require_full_torso: bool
+    hip_below_frame_max_frac: float
+    max_torso_yaw_deg: float
+    max_shoulder_tilt_deg: float
+    torso_inner_frac: float
+    forearm_on_torso_min_frac: float
+    forearms_on_torso_reject_count: int
 
 
 @dataclass
@@ -130,6 +138,7 @@ class EvalConfig:
     reference_parse_dir: str
     dataset_root: str
     curated_list: str
+    lowres_test_long_edge_px: int
     subsample: int
     mode: str
     metrics: list[str]
@@ -305,7 +314,14 @@ def validate(cfg: Config) -> None:
     _require(v.arm_torso_angle_min_deg < v.arm_torso_angle_max_deg, "validation.arm_torso_angle_min_deg",
              f"must be < arm_torso_angle_max_deg ({v.arm_torso_angle_max_deg})")
     _one_of(v.arms_close_action, ARMS_CLOSE_ACTIONS, "validation.arms_close_action")
+    _one_of(v.arms_wide_action, ARMS_CLOSE_ACTIONS, "validation.arms_wide_action")
     _require(v.max_persons >= 1, "validation.max_persons", f"must be >= 1, got {v.max_persons}")
+    _between(v.max_torso_yaw_deg, 0.0, 90.0, "validation.max_torso_yaw_deg")
+    _between(v.max_shoulder_tilt_deg, 0.0, 90.0, "validation.max_shoulder_tilt_deg")
+    _between(v.torso_inner_frac, 0.0, 1.0, "validation.torso_inner_frac")
+    _between(v.forearm_on_torso_min_frac, 0.0, 1.0, "validation.forearm_on_torso_min_frac")
+    _between(v.forearms_on_torso_reject_count, 1, 2, "validation.forearms_on_torso_reject_count")
+    _between(v.hip_below_frame_max_frac, 0.0, 1.0, "validation.hip_below_frame_max_frac")
 
     # mask
     _between(cfg.mask.dilate_frac, 0.0, 1.0, "mask.dilate_frac")
@@ -328,6 +344,7 @@ def validate(cfg: Config) -> None:
 
     # eval
     _positive(cfg.eval.subsample, "eval.subsample")
+    _positive(cfg.eval.lowres_test_long_edge_px, "eval.lowres_test_long_edge_px")
     _one_of(cfg.eval.mode, EVAL_MODES, "eval.mode")
     for i, m in enumerate(cfg.eval.metrics):
         _one_of(m, EVAL_METRICS, f"eval.metrics[{i}]")

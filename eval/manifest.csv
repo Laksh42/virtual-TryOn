@@ -49,3 +49,4 @@ p47,eval/persons/p47.jpg,eval/garments/g47.jpg,04090_00,,long_sleeve,regular,,,,
 p48,eval/persons/p48.jpg,eval/garments/g48.jpg,00709_00,,tank,regular,,,,,,,false,false,viton_hd_test,HARD CASE: tank source: shoulders must gain sleeves
 p49,eval/persons/p49.jpg,eval/garments/g49.jpg,02208_00,,cami,loose,,,,,,,false,false,viton_hd_test,HARD CASE: camisole source
 p50,eval/persons/p50.jpg,eval/garments/g50.jpg,00902_00,,tee,regular,,,,,,,false,true,viton_hd_test,HARD CASE: hand behind head occluding shoulder
+p51,eval/persons/p51.png,eval/garments/g01.jpg,00725_00,,tee,fitted,,,,,,,true,true,synthetic_lowres,HARD CASE: p01 downscaled to 512 px long edge; must be rejected RESOLUTION_TOO_LOW
