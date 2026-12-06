@@ -72,7 +72,7 @@ Claude keeps only 50 pairs in `eval/`, but the full archive must land on disk fi
 Open `outputs/eval_persons_contact_sheet.png` and `outputs/eval_garments_contact_sheet.png`.
 p01–p42 are normal short-sleeve tee cases, p43–p50 are deliberate hard cases. Swap any id by editing
 `eval/curated_ids.csv`, then `python eval/prepare_vitonhd.py --force` (drive connected).
-- [ ] Eval set approved
+- [x] Eval set approved by owner (2026-12-06)
 
 ---
 
