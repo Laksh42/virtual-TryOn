@@ -8,8 +8,9 @@
 Overrides exist only for `run.*` keys (CLAUDE.md §7.4). They apply to this invocation only, are never
 written back to the config, and every active override is recorded in run.json under `overrides`.
 
-Built so far: Phase 1 (load, validate), Phase 2 (parse, pose overlays), Phase 3 (masks). Later stages are added phase
-by phase; until then a run that passes validation ends with status "partial".
+Built so far: Phase 1 (load, validate), Phase 2 (parse, pose overlays), Phase 3 (masks), Phase 4 (generate
+with the null provider, composite, preservation check -> result.png). Later stages are added phase
+by phase; a run that completes them ends with status "ok".
 """
 
 from __future__ import annotations
@@ -27,13 +28,15 @@ from pathlib import Path
 import numpy as np
 
 from config_schema import DEFAULT_CONFIG_PATH, ConfigError, load_config, project_path, validate as validate_config
+from pipeline import composite as composite_mod
+from pipeline import generate as gen_mod
 from pipeline import masks as masks_mod
 from pipeline import parse as parse_mod
 from pipeline import pose as pose_mod
 from pipeline.images import load_image, save_image, side_by_side
 from pipeline.validate import inner_torso_polygon, validate
 
-STAGES_BUILT = ["validate", "parse", "pose", "masks"]
+STAGES_BUILT = ["validate", "parse", "pose", "masks", "generate", "colour_match", "composite"]
 REVIEW_TILE_HEIGHT = 320   # display-only: tile height in the batch review contact sheets
 REVIEW_SHEET_COLUMNS = 10  # display-only
 RUN_OVERRIDE_FLAGS = {  # argparse dest -> config key
@@ -85,6 +88,12 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
+def _generator_name(gen) -> str:
+    if gen.provider == "null":
+        return "null"
+    return f"{gen.provider}:{gen.space if gen.provider == 'hf_space' else gen.model}"
+
+
 def apply_overrides(cfg, args) -> dict:
     """Apply run.* CLI overrides to cfg in memory. Returns {config_key: value} of the active ones."""
     active = {}
@@ -132,8 +141,7 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
         "flags": [],
         "quality": None,
         "timing_ms": {},
-        "model": {"name": f"{cfg.models.generator.provider}:{cfg.models.generator.space or cfg.models.generator.model}",
-                  "version": None},
+        "model": {"name": _generator_name(cfg.models.generator), "version": None},
         "pose_model": cfg.models.pose.model_path,
         "overrides": overrides,
         "config": {"path": _rel(config_path), "sha256": hashlib.sha256(Path(config_path).read_bytes()).hexdigest()},
@@ -146,7 +154,7 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
     try:
         t = time.perf_counter()
         image = load_image(person)
-        load_image(garment, alpha_background=cfg.models.generator.garment_background_rgb)  # fail early if unreadable
+        garment_img = load_image(garment, alpha_background=cfg.models.generator.garment_background_rgb)
         record["timing_ms"]["load"] = _ms(t)
 
         poses = None
@@ -217,7 +225,32 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
             if cfg.run.debug:
                 for name, img in overlays.items():
                     save_image(img, run_dir / "debug" / name)
-            record["status"] = "partial"  # later stages not built yet
+
+            m_edit = masks["m_edit"]
+            t = time.perf_counter()
+            generated = gen_mod.generate(cfg.models.generator, image, garment_img, m_edit)
+            record["timing_ms"]["generate"] = _ms(t)
+            if generated.shape != image.shape:
+                raise ValueError(f"generator returned {generated.shape}, expected {image.shape}")
+            record["stages_completed"].append("generate")
+            if cfg.run.debug:
+                save_image(generated, run_dir / "debug" / "07_generated_raw.png")
+
+            t = time.perf_counter()
+            matched, cm_info = composite_mod.colour_match(generated, image, m_edit, cfg.colour_match,
+                                                          cfg.models.generator.provider)
+            record["colour_match"] = cm_info
+            record["stages_completed"].append("colour_match")
+            if cfg.run.debug:
+                save_image(matched, run_dir / "debug" / "08_colour_matched.png")
+            result = composite_mod.composite(image, matched, m_edit, masks["summary"]["feather_px"])
+            preservation = composite_mod.check_preservation(result, image, m_edit)  # raises if violated
+            preservation["result_identical_to_source"] = bool(np.array_equal(result, image))
+            record["preservation"] = preservation
+            record["timing_ms"]["composite"] = _ms(t)
+            record["stages_completed"].append("composite")
+            save_image(result, run_dir / "result.png")
+            record["status"] = "ok"
     except Exception as exc:  # noqa: BLE001 — a run must always leave a record
         record["status"] = "error"
         record["error"] = f"{type(exc).__name__}: {exc}"
@@ -282,6 +315,8 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
             "m_edit_px_frac": ((rec.get("masks") or {}).get("px_frac") or {}).get("m_edit", ""),
             "stray_pieces_dropped": len((rec.get("masks") or {}).get("stray_pieces_dropped", [])) if rec.get("masks") else "",
             "mask_ms": rec["timing_ms"].get("mask", ""),
+            "outside_edit_changed_px": (rec.get("preservation") or {}).get("outside_edit_changed_px", ""),
+            "result_identical_to_source": (rec.get("preservation") or {}).get("result_identical_to_source", ""),
             "notes": row.get("notes", ""),
             "run_dir": rec["_run_dir"].name,
         })
@@ -308,6 +343,12 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
                and s["parse_iou_vs_reference"] < cfg.eval.parse_iou_flag_below]
         print(f"parse vs VITON-HD reference: median IoU {float(np.median(ious)):.3f}, min {min(ious):.3f}; "
               f"below {cfg.eval.parse_iou_flag_below}: {low}")
+    composited = [s for s in summary if s["outside_edit_changed_px"] != ""]
+    if composited:
+        violations = [s["id"] for s in composited if s["outside_edit_changed_px"] != 0]
+        identical = sum(s["result_identical_to_source"] is True for s in composited)
+        print(f"preservation: {len(composited)} composited, outside-M_edit violations {violations or 'none'}; "
+              f"result identical to source: {identical}/{len(composited)}")
     print(f"summary: {_rel(batch_dir / 'summary.csv')}")
     return 0 if not unexpected else 1
 

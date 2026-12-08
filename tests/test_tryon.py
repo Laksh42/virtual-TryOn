@@ -50,7 +50,7 @@ def test_run_writes_run_json_and_debug(tmp_path, images, fake_pose):
     rec = tryon.run_one(cfg, DEFAULT_CONFIG_PATH, images[0], images[1], tmp_path / "out", MODELS, {})
     run_dir = rec["_run_dir"]
     data = json.loads((run_dir / "run.json").read_text())
-    assert data["status"] == "partial"
+    assert data["status"] == "ok"
     assert data["rejection_code"] is None
     assert data["run_id"] == run_dir.name and run_dir.name.endswith("_pX_gX")
     assert data["overrides"] == {}
@@ -59,7 +59,13 @@ def test_run_writes_run_json_and_debug(tmp_path, images, fake_pose):
     assert (run_dir / "debug" / "01_validation.json").is_file()
     for name in ("02_parse_overlay.png", "02_parse_labels.png", "03_pose_overlay.png"):
         assert (run_dir / "debug" / name).is_file(), name
-    assert data["stages_completed"] == ["validate", "pose", "parse", "masks"]
+    assert data["stages_completed"] == ["validate", "pose", "parse", "masks", "generate", "colour_match", "composite"]
+    assert (run_dir / "result.png").is_file()
+    assert data["preservation"]["outside_edit_changed_px"] == 0
+    assert data["preservation"]["result_identical_to_source"] is True  # null generator
+    assert data["model"]["name"] == "null"
+    for name in ("07_generated_raw.png", "08_colour_matched.png"):
+        assert (run_dir / "debug" / name).is_file(), name
     for name in ("04_mask_old.png", "04_mask_new.png", "04_mask_edit.png"):
         assert (run_dir / "debug" / name).is_file(), name
     assert data["masks"]["px_frac"]["m_edit"] > 0

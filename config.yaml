@@ -30,7 +30,7 @@ models:
   matting:
     backend: rembg
   generator:
-    provider: hf_space                    # hf_space | replicate | fal | fashn | null
+    provider: "null"                      # quoted: bare null is YAML for "no value". hf_space | replicate | fal | fashn | null. Phase 4 = null (source pasted back); Phase 5 -> hf_space
     space: yisol/IDM-VTON                 # HF Space id (provider=hf_space). Fallback: zhengchong/CatVTON. VERIFY in Phase 5
     model: ""                             # model/version id for replicate|fal|fashn; fill at Phase 5 if used
     steps: 30
