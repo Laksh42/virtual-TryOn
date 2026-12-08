@@ -148,10 +148,10 @@ Claude's screening found (details in `pipeline/parse.py` header, D-023):
 - p12's shorts fragments are dropped; p13/p14/p35 split pieces kept (D-024). Neck skin under the new
   collar is now editable on scoop/V sources p05, p15, p27, p49 (D-025).
 
-- [ ] Masks correct across the set — **explicitly including** curvy p13, maternity p14, oversized p43, baggy p46
-- [ ] Protect rules confirmed: hair always copied; face/neck copied above the collar; forearms + hands copied (D-002c, D-025)
-- [ ] Stray-piece rule confirmed (D-024)
-- [ ] Phase 3 gate cleared — Claude may start Phase 4
+- [x] Masks accepted by owner with the current placeholder constants (2026-12-08) — revisit after first generations
+- [x] Protect rules confirmed: hair always copied; face/neck copied above the collar; forearms + hands copied (D-002c, D-025)
+- [x] Stray-piece rule confirmed (D-024)
+- [x] Phase 3 gate cleared by owner (2026-12-08)
 
 ---
 
