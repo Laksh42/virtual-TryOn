@@ -39,6 +39,7 @@ class RunConfig:
     category: str
     out_dir: str
     debug: bool
+    pairs: str
 
 
 @dataclass
@@ -74,6 +75,8 @@ class GeneratorConfig:
     space: str
     model: str
     steps: int
+    seed: int
+    garment_description: str
     resolution: list[int]
     timeout_s: float
     retries: int

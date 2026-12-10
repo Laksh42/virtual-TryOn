@@ -23,7 +23,14 @@ def images(tmp_path):
 
 
 ID2LABEL = {0: "Background", 4: "Upper-clothes", 7: "Dress"}
-MODELS = {"landmarker": None, "parser": (None, None, "cpu", ID2LABEL)}
+MODELS = {"landmarker": None, "parser": (None, None, "cpu", ID2LABEL), "gen_state": None, "gen_token": None}
+
+
+def null_cfg():
+    """Config with the null generator: entrypoint tests must never call the hosted generator."""
+    cfg = load_config()
+    cfg.models.generator.provider = "null"
+    return cfg
 
 
 def fake_labels(landmarker_or_parser, image):
@@ -39,13 +46,13 @@ def fake_pose(monkeypatch, make_pose):
 
 
 def args(**kw):
-    base = dict(person=None, garment=None, category=None, out_dir=None, debug=None)
+    base = dict(person=None, garment=None, category=None, out_dir=None, debug=None, pairs=None)
     base.update(kw)
     return argparse.Namespace(**base)
 
 
 def test_run_writes_run_json_and_debug(tmp_path, images, fake_pose):
-    cfg = load_config()
+    cfg = null_cfg()
     cfg.run.debug = True
     rec = tryon.run_one(cfg, DEFAULT_CONFIG_PATH, images[0], images[1], tmp_path / "out", MODELS, {})
     run_dir = rec["_run_dir"]
@@ -64,7 +71,7 @@ def test_run_writes_run_json_and_debug(tmp_path, images, fake_pose):
     assert data["preservation"]["outside_edit_changed_px"] == 0
     assert data["preservation"]["result_identical_to_source"] is True  # null generator
     assert data["model"]["name"] == "null"
-    for name in ("07_generated_raw.png", "08_colour_matched.png"):
+    for name in ("05_agnostic.png", "07_generated_raw.png", "08_colour_matched.png"):
         assert (run_dir / "debug" / name).is_file(), name
     for name in ("04_mask_old.png", "04_mask_new.png", "04_mask_edit.png"):
         assert (run_dir / "debug" / name).is_file(), name
@@ -76,7 +83,7 @@ def test_run_writes_run_json_and_debug(tmp_path, images, fake_pose):
 
 
 def test_reference_iou_and_flag(tmp_path, images, fake_pose, monkeypatch):
-    cfg = load_config()
+    cfg = null_cfg()
     ref_dir = tmp_path / "ref"
     ref_dir.mkdir()
     ref = np.zeros((1024, 768), np.uint8)
@@ -90,7 +97,7 @@ def test_reference_iou_and_flag(tmp_path, images, fake_pose, monkeypatch):
 
 
 def test_debug_off_writes_no_debug_folder(tmp_path, images, fake_pose):
-    cfg = load_config()
+    cfg = null_cfg()
     cfg.run.debug = False
     rec = tryon.run_one(cfg, DEFAULT_CONFIG_PATH, images[0], images[1], tmp_path, MODELS, {})
     assert not (rec["_run_dir"] / "debug").exists()
@@ -99,7 +106,7 @@ def test_debug_off_writes_no_debug_folder(tmp_path, images, fake_pose):
 
 def test_rejection_is_recorded_with_code(tmp_path, images, monkeypatch):
     monkeypatch.setattr(pose_mod, "detect_poses", lambda landmarker, image: [])
-    cfg = load_config()
+    cfg = null_cfg()
     rec = tryon.run_one(cfg, DEFAULT_CONFIG_PATH, images[0], images[1], tmp_path, MODELS, {})
     data = json.loads((rec["_run_dir"] / "run.json").read_text())
     assert data["status"] == "rejected"
@@ -108,7 +115,7 @@ def test_rejection_is_recorded_with_code(tmp_path, images, monkeypatch):
 
 
 def test_missing_input_is_an_error_record_not_a_crash(tmp_path, images, fake_pose):
-    cfg = load_config()
+    cfg = null_cfg()
     rec = tryon.run_one(cfg, DEFAULT_CONFIG_PATH, tmp_path / "nope.jpg", images[1], tmp_path, MODELS, {})
     data = json.loads((rec["_run_dir"] / "run.json").read_text())
     assert data["status"] == "error"
@@ -117,7 +124,7 @@ def test_missing_input_is_an_error_record_not_a_crash(tmp_path, images, fake_pos
 
 def test_overrides_recorded_and_config_untouched(tmp_path, images, fake_pose):
     before = DEFAULT_CONFIG_PATH.read_bytes()
-    cfg = load_config()
+    cfg = null_cfg()
     active = tryon.apply_overrides(cfg, args(person=str(images[0]), garment=str(images[1]), debug=False))
     assert active == {"run.person": str(images[0]), "run.garment": str(images[1]), "run.debug": False}
     assert cfg.run.person == str(images[0])
@@ -128,7 +135,7 @@ def test_overrides_recorded_and_config_untouched(tmp_path, images, fake_pose):
 
 
 def test_override_to_unknown_category_fails(tmp_path):
-    cfg = load_config()
+    cfg = null_cfg()
     with pytest.raises(ConfigError, match="run.category"):
         tryon.apply_overrides(cfg, args(category="hoodie"))
 

@@ -1,0 +1,7 @@
+person_id,garment_id,why
+p11,g35,dark plain source -> white tee with small text (bleed-through test)
+p01,g30,light source -> navy GAP logo tee (dark-on-light, text)
+p03,g21,plain yellow -> navy/white stripes (warping test)
+p08,g26,white boxy -> FRIENDS photo print (large graphic)
+p13,g04,curvy build, red -> plain green
+p25,g25,paired: DKNY on its own wearer (should reproduce the input)

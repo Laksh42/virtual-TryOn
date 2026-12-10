@@ -155,11 +155,35 @@ Claude's screening found (details in `pipeline/parse.py` header, D-023):
 
 ---
 
+## Now — Phase 5 gate (first real generations)
+
+### 10. Look at the first real try-ons
+Open `outputs/batch_20261211_000742/tryon_review_sheet.png` — each row: **person | garment | result**.
+Per run, `run_..._pNN_gNN/debug/` has `05_agnostic.png` (what the generator was asked to repaint) and
+`07_generated_raw.png` (the Space's raw output before our composite).
+| run | test |
+|---|---|
+| p11 + g35 | black → white tee with small text (bleed-through) |
+| p01 + g30 | light → navy GAP logo (text) |
+| p03 + g21 | yellow → navy/white stripes (warping) |
+| p08 + g26 | white boxy → FRIENDS photo print (large graphic) |
+| p13 + g04 | curvy build, long red top → green tee |
+| p25 + g25 | paired: her own DKNY tee (should look like the input) |
+
+**Quality will be poor at this stage — that is expected.** The only question for this gate:
+do recognisable garments appear on the people? Seams/colour are Phase 6, scoring is Phase 7.
+Claude's gross screen: the garment is recognisable in all 6; **p13 shows the old red top at the neckline edge
+and in strips at the hem/side** (bleed-through) — noted in D-030, not fixed in Phase 5.
+Re-run with your own pairs: edit `eval/phase5_pairs.csv`, then
+`python tryon.py --batch --pairs eval/phase5_pairs.csv` (≈ 25 s per pair; free GPU quota is limited — keep it to a handful).
+- [ ] Recognisable garments appear on people — Phase 5 gate cleared, Claude may start Phase 6
+
+---
+
 ## Later — only when that phase arrives
 
 | Phase | What you do |
 |---|---|
-| 5 | Look at first real generations |
 | 6 | Zoom to 200% on mask boundaries for ≥10 images |
 | 9 | Shoot the 16-image own-capture set (Claude will tell you the framing to match) and 10 garment photos (flat lay / ghost mannequin, white background). Get consent from anyone photographed — images go to a third-party Space |
 

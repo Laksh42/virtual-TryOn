@@ -8,8 +8,8 @@
 Overrides exist only for `run.*` keys (CLAUDE.md §7.4). They apply to this invocation only, are never
 written back to the config, and every active override is recorded in run.json under `overrides`.
 
-Built so far: Phase 1 (load, validate), Phase 2 (parse, pose overlays), Phase 3 (masks), Phase 4 (generate
-with the null provider, composite, preservation check -> result.png). Later stages are added phase
+Built so far: Phase 1 (load, validate), Phase 2 (parse, pose overlays), Phase 3 (masks), Phase 4 (composite,
+preservation check -> result.png), Phase 5 (hosted generator: IDM-VTON Space, our mask). Later stages are added phase
 by phase; a run that completes them ends with status "ok".
 """
 
@@ -27,7 +27,8 @@ from pathlib import Path
 
 import numpy as np
 
-from config_schema import DEFAULT_CONFIG_PATH, ConfigError, load_config, project_path, validate as validate_config
+from config_schema import (DEFAULT_CONFIG_PATH, ConfigError, load_config, project_path, resolve_secret,
+                           validate as validate_config)
 from pipeline import composite as composite_mod
 from pipeline import generate as gen_mod
 from pipeline import masks as masks_mod
@@ -39,12 +40,14 @@ from pipeline.validate import inner_torso_polygon, validate
 STAGES_BUILT = ["validate", "parse", "pose", "masks", "generate", "colour_match", "composite"]
 REVIEW_TILE_HEIGHT = 320   # display-only: tile height in the batch review contact sheets
 REVIEW_SHEET_COLUMNS = 10  # display-only
+AGNOSTIC_GREY = 128        # display-only: fill for 05_agnostic.png (the Space builds its own agnostic internally)
 RUN_OVERRIDE_FLAGS = {  # argparse dest -> config key
     "person": "run.person",
     "garment": "run.garment",
     "category": "run.category",
     "out_dir": "run.out_dir",
     "debug": "run.debug",
+    "pairs": "run.pairs",
 }
 
 
@@ -118,7 +121,8 @@ def load_models(cfg) -> dict:
     parser = parse_mod.load_parser(cfg.models.parse.id, cfg.models.parse.revision,
                                    project_path(cfg.models.parse.cache_dir), cfg.models.parse.device,
                                    cfg.models.parse.garment_label_ids)
-    return {"landmarker": landmarker, "parser": parser}
+    token = resolve_secret(cfg, "hf_token_env") if cfg.models.generator.provider == "hf_space" else None
+    return {"landmarker": landmarker, "parser": parser, "gen_state": gen_mod.new_state(), "gen_token": token}
 
 
 def _reference_parse_path(cfg, person: Path, manifest_id: str | None) -> Path | None:
@@ -227,9 +231,16 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
                     save_image(img, run_dir / "debug" / name)
 
             m_edit = masks["m_edit"]
+            if cfg.run.debug:  # what the generator is asked to repaint: M_edit greyed out
+                agnostic = image.copy()
+                agnostic[m_edit] = AGNOSTIC_GREY
+                save_image(agnostic, run_dir / "debug" / "05_agnostic.png")
             t = time.perf_counter()
-            generated = gen_mod.generate(cfg.models.generator, image, garment_img, m_edit)
+            generated, gen_info = gen_mod.generate(cfg.models.generator, image, garment_img, m_edit,
+                                                   models["gen_state"], models.get("gen_token"))
             record["timing_ms"]["generate"] = _ms(t)
+            record["generator"] = gen_info
+            record["model"]["version"] = gen_info.get("space_sha")
             if generated.shape != image.shape:
                 raise ValueError(f"generator returned {generated.shape}, expected {image.shape}")
             record["stages_completed"].append("generate")
@@ -250,6 +261,7 @@ def run_one(cfg, config_path: Path, person: Path, garment: Path, out_root: Path,
             record["timing_ms"]["composite"] = _ms(t)
             record["stages_completed"].append("composite")
             save_image(result, run_dir / "result.png")
+            review["tryon"] = (image, garment_img, result)
             record["status"] = "ok"
     except Exception as exc:  # noqa: BLE001 — a run must always leave a record
         record["status"] = "error"
@@ -274,15 +286,22 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
     manifest = project_path(cfg.eval.manifest)
     with manifest.open(newline="") as fh:
         rows = list(csv.DictReader(fh))
+    source = _rel(manifest)
+    if cfg.run.pairs:
+        rows, source = _pair_rows(rows, project_path(cfg.run.pairs)), _rel(project_path(cfg.run.pairs))
     batch_dir = _unique_dir(project_path(cfg.run.out_dir), f"batch_{_now_stamp()}")
-    print(f"batch: {len(rows)} rows from {_rel(manifest)} -> {_rel(batch_dir)}")
+    print(f"batch: {len(rows)} runs from {source} -> {_rel(batch_dir)}  (generator: {_generator_name(cfg.models.generator)})")
 
     summary = []
-    tiles = {"garment": [], "pose": [], "mask": []}
+    tiles = {"garment": [], "pose": [], "mask": [], "tryon": []}
     for row in rows:
         rec = run_one(cfg, config_path, project_path(row["person"]), project_path(row["garment"]), batch_dir,
-                      models, overrides, extra={"manifest_id": row["id"]})
+                      models, overrides, extra={"manifest_id": row["id"], "garment_id": row.get("garment_id", row["id"])})
         iou = (rec.get("parse") or {}).get("reference_iou")
+        if "tryon" in rec["_review"]:
+            person_img, garment_img, result = rec["_review"].pop("tryon")
+            tiles["tryon"].append((0, f"{row['id']} + {row.get('garment_id', row['id'])}",
+                                   side_by_side([person_img, garment_img, result], height=person_img.shape[0], gap_px=6)))
         for kind, panel in rec["_review"].items():
             label = row["id"] if kind != "garment" or iou is None else f"{row['id']} IoU {iou:.2f}"
             tiles[kind].append((iou if kind == "garment" else 0, label, panel))
@@ -293,6 +312,7 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
         rejected = rec["status"] == "rejected"
         summary.append({
             "id": row["id"],
+            "garment_id": row.get("garment_id", row["id"]),
             "status": rec["status"],
             "rejection_code": rec["rejection_code"] or "",
             "detail": rec["rejection_detail"] or rec.get("error", ""),
@@ -317,6 +337,7 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
             "mask_ms": rec["timing_ms"].get("mask", ""),
             "outside_edit_changed_px": (rec.get("preservation") or {}).get("outside_edit_changed_px", ""),
             "result_identical_to_source": (rec.get("preservation") or {}).get("result_identical_to_source", ""),
+            "generate_ms": rec["timing_ms"].get("generate", ""),
             "notes": row.get("notes", ""),
             "run_dir": rec["_run_dir"].name,
         })
@@ -333,6 +354,7 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
     _review_sheet(garment_tiles, batch_dir / "parse_review_sheet.png")
     _review_sheet(tiles["pose"], batch_dir / "pose_review_sheet.png")
     _review_sheet(tiles["mask"], batch_dir / "mask_review_sheet.png")
+    _review_sheet(tiles["tryon"], batch_dir / "tryon_review_sheet.png", columns=2)
 
     unexpected = [s["id"] for s in summary if not s["as_expected"]]
     print(f"done: {len(summary)} runs, {sum(s['status'] == 'rejected' for s in summary)} rejected, "
@@ -353,13 +375,35 @@ def run_batch(cfg, config_path: Path, models: dict, overrides: dict) -> int:
     return 0 if not unexpected else 1
 
 
-def _review_sheet(tiles: list, path: Path) -> None:
+def _pair_rows(manifest_rows: list[dict], pairs_path: Path) -> list[dict]:
+    """Batch rows from a person_id,garment_id CSV (pNN, gNN). Person attributes come from the person's row."""
+    by_person = {r["id"]: r for r in manifest_rows}
+    by_garment = {Path(r["garment"]).stem: r for r in manifest_rows}
+    if not pairs_path.is_file():
+        raise ConfigError(f"run.pairs: file not found: {pairs_path}")
+    with pairs_path.open(newline="") as fh:
+        pairs = list(csv.DictReader(fh))
+    rows = []
+    for p in pairs:
+        pid, gid = p["person_id"].strip(), p["garment_id"].strip()
+        if pid not in by_person:
+            raise ConfigError(f"run.pairs: unknown person_id '{pid}' in {pairs_path.name}")
+        if gid not in by_garment:
+            raise ConfigError(f"run.pairs: unknown garment_id '{gid}' in {pairs_path.name}")
+        g = by_garment[gid]
+        if g["id"] != pid and g.get("garment_in_scope", "").lower() != "true":
+            raise ConfigError(f"run.pairs: garment {gid} is not garment_in_scope (D-018)")
+        rows.append({**by_person[pid], "garment": g["garment"], "garment_id": gid})
+    return rows
+
+
+def _review_sheet(tiles: list, path: Path, columns: int = REVIEW_SHEET_COLUMNS) -> None:
     """Grid of labelled panels (display only)."""
     if not tiles:
         return
     rows = []
-    for i in range(0, len(tiles), REVIEW_SHEET_COLUMNS):
-        chunk = tiles[i:i + REVIEW_SHEET_COLUMNS]
+    for i in range(0, len(tiles), columns):
+        chunk = tiles[i:i + columns]
         rows.append(side_by_side([t[2] for t in chunk], height=REVIEW_TILE_HEIGHT, labels=[t[1] for t in chunk],
                                  gap_px=4))
     width = max(r.shape[1] for r in rows)
@@ -419,6 +463,7 @@ def main(argv=None) -> int:
     parser.add_argument("--category", help="override run.category")
     parser.add_argument("--out-dir", dest="out_dir", help="override run.out_dir")
     parser.add_argument("--debug", action=argparse.BooleanOptionalAction, default=None, help="override run.debug")
+    parser.add_argument("--pairs", help="override run.pairs (batch: CSV of person_id,garment_id)")
     args = parser.parse_args(argv)
 
     config_path = Path(args.config)
@@ -432,7 +477,11 @@ def main(argv=None) -> int:
     models = load_models(cfg)
     try:
         if args.batch:
-            return run_batch(cfg, config_path, models, overrides)
+            try:
+                return run_batch(cfg, config_path, models, overrides)
+            except ConfigError as exc:
+                print(f"CONFIG ERROR: {exc}", file=sys.stderr)
+                return 2
         rec = run_one(cfg, config_path, project_path(cfg.run.person), project_path(cfg.run.garment),
                       project_path(cfg.run.out_dir), models, overrides)
     finally:

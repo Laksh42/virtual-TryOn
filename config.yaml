@@ -9,6 +9,7 @@ run:
   category: tshirt_short_sleeve
   out_dir:  outputs/
   debug:    true
+  pairs:    ""                            # batch: CSV of person_id,garment_id (manifest ids). "" = every manifest row, paired
 
 models:
   parse:
@@ -30,14 +31,16 @@ models:
   matting:
     backend: rembg
   generator:
-    provider: "null"                      # quoted: bare null is YAML for "no value". hf_space | replicate | fal | fashn | null. Phase 4 = null (source pasted back); Phase 5 -> hf_space
-    space: yisol/IDM-VTON                 # HF Space id (provider=hf_space). Fallback: zhengchong/CatVTON. VERIFY in Phase 5
+    provider: hf_space                    # hf_space | replicate | fal | fashn | "null" (quoted: bare null is YAML for no value; "null" pastes the source back)
+    space: yisol/IDM-VTON                 # verified 2026-12-11: running on ZeroGPU, accepts our mask (D-029). CatVTON Space currently broken
     model: ""                             # model/version id for replicate|fal|fashn; fill at Phase 5 if used
-    steps: 30
+    steps: 30                             # IDM-VTON Space allows 20-40
+    seed: 42                              # fixed so runs are reproducible
+    garment_description: "short sleeve t-shirt"   # text prompt the IDM-VTON Space requires
     resolution: [768, 1024]               # [width, height]
     timeout_s: 120
     retries: 1
-    max_api_calls: 25                     # cost/quota guard per invocation (batch included). 0 = no generator calls
+    max_api_calls: 10                     # quota guard per invocation (batch included); free ZeroGPU quota is small. 0 = no calls
     garment_background_rgb: [255, 255, 255]   # transparent garment PNGs are flattened onto this
 
 validation:

@@ -96,8 +96,9 @@ def test_png_round_trip_is_lossless(tmp_path):
 def test_unimplemented_provider_fails_loudly():
     cfg = load_config()
     gen = dataclasses.replace(cfg.models.generator, provider="fashn")
+    source, m_edit = random_case()
     with pytest.raises(G.GeneratorNotAvailable):
-        G.generate(gen, *random_case()[:1], np.zeros((1, 1, 3), np.uint8), random_case()[1])
+        G.generate(gen, source, source, m_edit, G.new_state())
 
 
 # ---------------------------------------------------------------- part 2: every eval image, real pipeline

@@ -52,3 +52,8 @@ typing-inspection==0.4.5
 tomlkit==0.15.3
 truststore==0.10.5
 kernels==0.19.1
+
+# --- Phase 5: hosted generator client (IDM-VTON Hugging Face Space) ---
+gradio-client==2.7.2
+httpx==0.29.0
+httpcore==1.0.9
